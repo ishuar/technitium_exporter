@@ -1,0 +1,33 @@
+# Codecov configuration. Reference: https://docs.codecov.com/docs/codecov-yaml
+# Check this file with:
+#   curl -sS --data-binary @codecov.yml https://codecov.io/validate
+
+codecov:
+  # Wait for every CI check before reporting a status, so a failed test run
+  # does not post coverage from a partial report.
+  require_ci_to_pass: true
+
+coverage:
+  precision: 1
+  round: down
+  range: "60...90" # red below 60 %, green from 90 %
+
+  status:
+    project:
+      default:
+        target: auto # compare with the base commit
+        threshold: 1% # fail only when total coverage drops by more than 1 point
+    patch:
+      default:
+        target: 80% # new and changed lines should be tested
+        informational: true # report, but never block a merge
+
+# Go module paths in coverage.out start with the module name; map them to
+# repository paths.
+fixes:
+  - "github.com/ishuar/technitium_exporter/::"
+
+comment:
+  layout: "condensed_header, diff, files"
+  behavior: default
+  require_changes: true # stay quiet when coverage does not move

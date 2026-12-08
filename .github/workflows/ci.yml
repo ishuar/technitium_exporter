@@ -18,6 +18,9 @@ jobs:
     name: Test and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # Codecov upload with OIDC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +33,19 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
       - run: go vet ./...
-      - run: go test -race -shuffle=on -count=1 ./...
+      - name: Run the tests with coverage
+        run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+      # Uses a GitHub OIDC token, so no CODECOV_TOKEN secret is needed. Pull
+      # requests from forks get no OIDC token; for them the action uploads
+      # without a token, which Codecov accepts for public repositories.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: ./coverage.out
+          disable_search: true
+          fail_ci_if_error: false
       - run: make build
       - name: Check that the binary starts
         run: ./technitium_exporter --version

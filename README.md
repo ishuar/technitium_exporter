@@ -1,27 +1,42 @@
+<div align="center">
+
 # technitium_exporter
 
-A [Prometheus](https://prometheus.io/) exporter for
-[Technitium DNS Server](https://technitium.com/dns/), with real counters.
+**Prometheus counters for [Technitium DNS Server](https://technitium.com/dns/) that `rate()` and `increase()` can use.**
 
-Technitium reports query statistics per time window: "1,500 queries in the last
-hour". A window count rises and falls, so `rate()` and `increase()` do not work
-on it. This exporter adds every finalised minute of Technitium's statistics to
-a cumulative counter exactly once, which gives Prometheus the counters it
-expects.
+[![CI][ci-img]][ci]
+[![GitHub Release][release-img]][release]
+[![codecov][codecov-img]][codecov]
+[![Go Version][go-version-img]][go-version]
+[![License: Apache 2.0][license-img]][license]
+[![Stargazers][stars-shield]][stars-url]
 
 [Quick start](#quick-start) ·
-[API token](#api-token) ·
 [Configuration](#configuration) ·
 [Metrics](#metrics) ·
 [How counting works](#how-counting-works) ·
 [Example queries](#example-queries) ·
-[Development](#development) ·
-[AI assistance](#ai-assistance)
+[Development](#development)
+
+</div>
+
+## Why
+
+Technitium reports query statistics per time window: "1,500 queries in the last
+hour". A window count rises and falls, so `rate()` and `increase()` do not work
+on it.
+
+This exporter adds every finalised minute of Technitium's statistics to a
+cumulative counter exactly once. Prometheus gets the counters it expects.
 
 ## Quick start
 
-1. Create an API token in Technitium (see [API token](#api-token)).
-2. Run the exporter next to the Technitium server:
+About 5 minutes.
+
+1. **Create an API token** in Technitium. Steps: [API token](#api-token).
+2. **Start the exporter** next to the Technitium server.
+
+   With Docker:
 
    ```bash
    docker run -d --name technitium_exporter \
@@ -31,15 +46,27 @@ expects.
      ghcr.io/ishuar/technitium_exporter:latest
    ```
 
-   Or, with a binary:
+   Or with a binary from the [releases page][release]:
 
    ```bash
    export TECHNITIUM_API_TOKEN=your-token
    ./technitium_exporter --technitium.url=http://localhost:5380
    ```
 
-3. Open `http://localhost:10064/metrics`. `technitium_up 1` means the exporter
-   reaches Technitium.
+3. **Check it.** Open `http://localhost:10064/metrics` and look for
+   `technitium_up 1`. A `0` means the exporter cannot reach Technitium or the
+   token is wrong.
+4. **Add it to Prometheus.** Replace `exporter-host` with the address at
+   which Prometheus reaches the exporter: its host name or IP, or its
+   container name when both run in the same Docker network. Use `localhost`
+   only when Prometheus runs on the same host, outside a container.
+
+   ```yaml
+   scrape_configs:
+     - job_name: technitium
+       static_configs:
+         - targets: ["exporter-host:10064"]
+   ```
 
 ## API token
 
@@ -239,7 +266,8 @@ make help       # all targets
 The code is two packages: `internal/technitium` talks to the API, and
 `internal/collector` turns the answers into metrics.
 
-### Releases
+<details>
+<summary><b>Releases and verifying downloads</b></summary>
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
 [release-please](https://github.com/googleapis/release-please) reads them and
@@ -261,6 +289,8 @@ gh attestation verify technitium_exporter_<version>_linux_amd64.tar.gz --repo is
 gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner ishuar
 ```
 
+</details>
+
 ## AI assistance
 
 > [!NOTE]
@@ -281,3 +311,21 @@ gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner
 [Apache License 2.0](LICENSE).
 
 This project is not affiliated with Technitium.
+
+<p align="right"><a href="#top">Back To Top ⬆️</a></p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
+
+[ci]: https://github.com/ishuar/technitium_exporter/actions/workflows/ci.yml
+[ci-img]: https://github.com/ishuar/technitium_exporter/actions/workflows/ci.yml/badge.svg?branch=main
+[release]: https://github.com/ishuar/technitium_exporter/releases
+[release-img]: https://img.shields.io/github/release/ishuar/technitium_exporter.svg?logo=github
+[codecov]: https://codecov.io/gh/ishuar/technitium_exporter
+[codecov-img]: https://codecov.io/gh/ishuar/technitium_exporter/graph/badge.svg
+[go-version]: https://go.dev/dl/
+[go-version-img]: https://img.shields.io/github/go-mod/go-version/ishuar/technitium_exporter?logo=go
+[license]: https://github.com/ishuar/technitium_exporter/blob/main/LICENSE
+[license-img]: https://img.shields.io/github/license/ishuar/technitium_exporter?color=blue
+[stars-url]: https://github.com/ishuar/technitium_exporter/stargazers
+[stars-shield]: https://img.shields.io/github/stars/ishuar/technitium_exporter?style=flat&logo=github
