@@ -195,7 +195,12 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("technitium: %w", err)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("technitium: %s: %w", path, ctxErr)
+		}
+		// Transport errors can quote server-controlled text, such as a
+		// malformed Location header; remove the token in case it is echoed.
+		return fmt.Errorf("technitium: %s", strings.ReplaceAll(err.Error(), c.token, "[REDACTED]"))
 	}
 	defer func() { _ = resp.Body.Close() }()
 

@@ -223,7 +223,11 @@ func TestErrorsNeverContainTheToken(t *testing.T) {
 		"HTTP error":    newTestClient(t, respond(http.StatusInternalServerError, "token="+testToken)),
 		"not JSON":      newTestClient(t, respond(http.StatusOK, "not json")),
 		"invalid token": newTestClient(t, respond(http.StatusOK, `{"status":"invalid-token"}`)),
-		"API error":     newTestClient(t, respond(http.StatusOK, `{"status":"error","errorMessage":"bad token `+testToken+`"}`)),
+		"bad redirect": newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", "%zz"+testToken)
+			w.WriteHeader(http.StatusFound)
+		}),
+		"API error": newTestClient(t, respond(http.StatusOK, `{"status":"error","errorMessage":"bad token `+testToken+`"}`)),
 	}
 	for name, client := range clients {
 		t.Run(name, func(t *testing.T) {
