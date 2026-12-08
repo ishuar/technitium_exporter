@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -151,6 +152,26 @@ func TestValidateRejectsValuesOutOfRange(t *testing.T) {
 		t.Run(arg, func(t *testing.T) {
 			if err := parse(t, arg).validate(); err == nil {
 				t.Errorf("validate accepted %s", arg)
+			}
+		})
+	}
+}
+
+func TestWarnOnPlaintextRemote(t *testing.T) {
+	tests := map[string]bool{
+		"http://localhost:5380":       false,
+		"http://127.0.0.1:5380":       false,
+		"http://[::1]:5380":           false,
+		"https://dns.example.org":     false,
+		"http://technitium:5380":      true,
+		"http://192.168.1.2:5380/dns": true,
+	}
+	for rawURL, wantWarning := range tests {
+		t.Run(rawURL, func(t *testing.T) {
+			var out strings.Builder
+			warnOnPlaintextRemote(slog.New(slog.NewTextHandler(&out, nil)), rawURL)
+			if got := out.Len() > 0; got != wantWarning {
+				t.Errorf("warning = %v, want %v (log: %q)", got, wantWarning, out.String())
 			}
 		})
 	}

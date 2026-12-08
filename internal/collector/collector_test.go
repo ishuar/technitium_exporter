@@ -343,8 +343,8 @@ func TestDescribeMatchesTheEnabledCollectors(t *testing.T) {
 	if got := count(Options{}); got != 17 {
 		t.Errorf("default descriptions = %d, want 17", got)
 	}
-	if got := count(Options{Clients: true, TopDomains: true}); got != 21 {
-		t.Errorf("descriptions with every collector = %d, want 21", got)
+	if got := count(Options{Clients: true, TopDomains: true}); got != 22 {
+		t.Errorf("descriptions with every collector = %d, want 22", got)
 	}
 }
 

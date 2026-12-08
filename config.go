@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -108,6 +110,22 @@ func loadToken(tokenFile string, getenv func(string) string) (string, error) {
 		return "", fmt.Errorf("token file %s is empty", tokenFile)
 	}
 	return token, nil
+}
+
+// warnOnPlaintextRemote logs a warning when the token would be sent unencrypted
+// to another machine. It is not an error: Technitium serves plain HTTP by
+// default, and a container network or a trusted LAN is a common setup.
+func warnOnPlaintextRemote(logger *slog.Logger, rawURL string) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "http" {
+		return
+	}
+	host := u.Hostname()
+	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		return
+	}
+	logger.Warn("The Technitium URL uses plain HTTP to another host: the API token is sent unencrypted. Use https:// unless the network is trusted.",
+		"host", host)
 }
 
 // errorLogger lets promhttp report scrape errors through the exporter's logger.

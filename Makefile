@@ -2,7 +2,6 @@
 
 BINARY   := technitium_exporter
 PKG      := github.com/ishuar/technitium_exporter
-IMAGE    ?= technitium_exporter:dev
 
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 REVISION ?= $(shell git rev-parse --verify --quiet HEAD 2>/dev/null || echo unknown)
@@ -54,14 +53,6 @@ fmt-check: ## Fail if the code is not formatted
 .PHONY: vuln
 vuln: ## Check dependencies for known vulnerabilities
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-
-.PHONY: docker
-docker: ## Build the container image
-	docker build \
-		--build-arg VERSION=$(VERSION) \
-		--build-arg REVISION=$(REVISION) \
-		--build-arg BRANCH=$(BRANCH) \
-		-t $(IMAGE) .
 
 .PHONY: clean
 clean: ## Remove build output

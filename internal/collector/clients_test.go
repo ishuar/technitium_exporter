@@ -9,8 +9,9 @@ import (
 )
 
 const (
-	laptop = `technitium_client_queries_total{client_ip="192.168.1.10",client_name="laptop.lan"}`
-	phone  = `technitium_client_queries_total{client_ip="192.168.1.20",client_name=""}`
+	laptop = `technitium_client_queries_total{client_ip="192.168.1.10"}`
+	phone  = `technitium_client_queries_total{client_ip="192.168.1.20"}`
+	tablet = `technitium_client_queries_total{client_ip="192.168.1.30"}`
 
 	clientsSuccess = `technitium_scrape_collector_success{collector="clients"}`
 	clientsCounted = `technitium_last_counted_minute_timestamp_seconds{scope="clients"}`
@@ -20,6 +21,7 @@ const (
 var (
 	laptopClient = technitium.TopClient{Name: "192.168.1.10", Domain: "laptop.lan"}
 	phoneClient  = technitium.TopClient{Name: "192.168.1.20"}
+	tabletClient = technitium.TopClient{Name: "192.168.1.30"}
 )
 
 // hits returns a copy of client with the given query count.
@@ -29,16 +31,20 @@ func hits(client technitium.TopClient, n float64) technitium.TopClient {
 }
 
 // newClientsTest returns a collector with the clients collector enabled that
-// has already made its first scrape, with minute 0 as the starting point.
+// has already made its first scrape, with minute 0 as the starting point. The
+// laptop and the phone were in the last-hour list of that scrape, so their
+// counters have already been sent at 0.
 func newClientsTest(t *testing.T) (*fakeAPI, *Collector, *fakeClock) {
 	t.Helper()
 	api := &fakeAPI{
 		stats:        statsOf(chartOf(run(0, 5)...)),
+		lastHour:     []technitium.TopClient{laptopClient, phoneClient},
 		perMinute:    map[time.Time][]technitium.TopClient{},
 		perMinuteErr: map[time.Time]error{},
 	}
 	c, clock := newTestCollector(api, Options{Clients: true})
 	scrape(t, c)
+	api.lastHour = nil
 	return api, c, clock
 }
 
@@ -236,7 +242,7 @@ func TestUnusableClientEntryCountsNothing(t *testing.T) {
 			got := scrape(t, c)
 
 			got.want(t, clientsSuccess, 0)
-			got.absent(t, phone)
+			got.want(t, phone, 0)
 			got.want(t, clientsCounted, float64(at(0).Unix()))
 		})
 	}
@@ -257,10 +263,28 @@ func TestMissedClientMinutesAreReportedOnce(t *testing.T) {
 	got.want(t, clientsMissed, 4*60)
 }
 
+func TestNewClientIsSentAtZeroBeforeItsFirstCount(t *testing.T) {
+	api, c, _ := newClientsTest(t)
+
+	// The tablet is counted in the same scrape that first sees it.
+	api.stats = statsOf(chartOf(run(0, 5, 4)...))
+	api.perMinute[at(1)] = []technitium.TopClient{hits(tabletClient, 4)}
+	got := scrape(t, c)
+	got.want(t, tablet, 0)
+
+	// The held-back count follows with the next scrape; the minute is not
+	// requested again.
+	got = scrape(t, c)
+	got.want(t, tablet, 4)
+	if len(api.minuteRequests) != 1 {
+		t.Errorf("per-minute requests = %v, want minute 1 once", api.minuteRequests)
+	}
+}
+
 func TestLastHourClientsAreSeededAtZeroAndShowRateLimiting(t *testing.T) {
 	api, c, _ := newClientsTest(t)
 
-	limited := hits(phoneClient, 40)
+	limited := hits(tabletClient, 40)
 	limited.RateLimited = true
 	api.lastHour = []technitium.TopClient{
 		hits(laptopClient, 100),
@@ -269,17 +293,18 @@ func TestLastHourClientsAreSeededAtZeroAndShowRateLimiting(t *testing.T) {
 	}
 	got := scrape(t, c)
 
-	// Known before their first counted minute, so Prometheus sees a 0 first.
-	got.want(t, laptop, 0)
-	got.want(t, phone, 0)
+	// Known before its first counted minute, so Prometheus sees a 0 first.
+	got.want(t, tablet, 0)
 	got.want(t, `technitium_client_rate_limited{client_ip="192.168.1.10",client_name="laptop.lan"}`, 0)
-	got.want(t, `technitium_client_rate_limited{client_ip="192.168.1.20",client_name=""}`, 1)
+	got.want(t, `technitium_client_rate_limited{client_ip="192.168.1.30",client_name=""}`, 1)
 
 	// The gauge follows the list; the counter stays.
 	api.lastHour = nil
+	api.stats = statsOf(chartOf(run(0, 5, 3)...))
+	api.perMinute[at(1)] = []technitium.TopClient{hits(tabletClient, 3)}
 	got = scrape(t, c)
-	got.absent(t, `technitium_client_rate_limited{client_ip="192.168.1.20",client_name=""}`)
-	got.want(t, phone, 0)
+	got.absent(t, `technitium_client_rate_limited{client_ip="192.168.1.30",client_name=""}`)
+	got.want(t, tablet, 3)
 }
 
 func TestFailedTopClientsRequestKeepsTheCounters(t *testing.T) {
@@ -323,8 +348,10 @@ func TestHostNameOfAClient(t *testing.T) {
 
 	got := scrape(t, c)
 
-	got.absent(t, laptop)
-	got.want(t, `technitium_client_queries_total{client_ip="192.168.1.10",client_name="desktop.lan"}`, 3)
+	// The counter keeps its series; only the info metric changes.
+	got.want(t, laptop, 3)
+	got.absent(t, `technitium_client_info{client_ip="192.168.1.10",client_name="laptop.lan"}`)
+	got.want(t, `technitium_client_info{client_ip="192.168.1.10",client_name="desktop.lan"}`, 1)
 }
 
 func TestIdleClientsAreRemoved(t *testing.T) {
@@ -375,4 +402,36 @@ func TestClientSeriesAreCapped(t *testing.T) {
 			t.Errorf("recently active client %s was removed", client.Name)
 		}
 	}
+}
+
+func TestFailedFirstTopClientsRequestStillSetsTheStartingPoint(t *testing.T) {
+	api := &fakeAPI{
+		stats:        statsOf(chartOf(run(0, 5)...)),
+		lastHourErr:  errUnavailable,
+		perMinute:    map[time.Time][]technitium.TopClient{},
+		perMinuteErr: map[time.Time]error{},
+	}
+	c, _ := newTestCollector(api, Options{Clients: true})
+	scrape(t, c)
+
+	api.lastHourErr = nil
+	api.stats = statsOf(chartOf(run(0, 5, 2)...))
+	api.perMinute[at(1)] = []technitium.TopClient{hits(laptopClient, 2)}
+	got := scrape(t, c)
+
+	got.want(t, clientsCounted, float64(at(1).Unix()))
+	if len(api.minuteRequests) != 1 {
+		t.Errorf("per-minute requests = %v, want minute 1", api.minuteRequests)
+	}
+}
+
+func TestIdleClientsAreRemovedDuringAnOutage(t *testing.T) {
+	api, c, clock := newClientsTest(t)
+
+	api.stats, api.statsErr = nil, errUnavailable
+	clock.advance(clientIdleTimeout)
+	got := scrape(t, c)
+
+	got.absent(t, laptop)
+	got.absent(t, phone)
 }

@@ -121,7 +121,11 @@ var (
 
 	clientQueriesDesc = prometheus.NewDesc(
 		namespace+"_client_queries_total",
-		"DNS queries per client. Only the top clients of each minute are counted (--collector.clients.limit).",
+		"DNS queries per client. Only the top clients of each minute are counted (--collector.clients.limit). A new client is first sent at 0.",
+		[]string{"client_ip"}, nil)
+	clientInfoDesc = prometheus.NewDesc(
+		namespace+"_client_info",
+		"Reverse-lookup host name of a client with a query counter; empty when there is none. Always 1.",
 		[]string{"client_ip", "client_name"}, nil)
 	clientRateLimitedDesc = prometheus.NewDesc(
 		namespace+"_client_rate_limited",
@@ -173,6 +177,7 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	}
 	if c.opts.Clients {
 		ch <- clientQueriesDesc
+		ch <- clientInfoDesc
 		ch <- clientRateLimitedDesc
 	}
 	if c.opts.TopDomains {
@@ -184,12 +189,15 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 // Collect implements prometheus.Collector. It queries Technitium and sends
 // the metrics of one scrape.
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
+	// The timeout starts before the wait for the lock, so a scrape queued
+	// behind a slow one does not exceed its budget.
+	ctx, cancel := context.WithTimeout(context.Background(), c.opts.Timeout)
+	defer cancel()
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	started := c.now()
-	ctx, cancel := context.WithTimeout(context.Background(), c.opts.Timeout)
-	defer cancel()
 
 	var (
 		up        bool
@@ -219,6 +227,8 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 
 	if c.opts.Clients {
 		sendSuccess(ch, "clients", queriesOK && c.collectClients(ctx, ch, minutes, started))
+		// Idle clients are removed also while Technitium is unavailable.
+		c.clients.evict(c.now(), max(minClientSeriesLimit, c.opts.ClientsLimit))
 		c.sendClientCounters(ch)
 	}
 	if c.opts.TopDomains {
@@ -273,6 +283,12 @@ func (c *Collector) sendQueryCounters(ch chan<- prometheus.Metric) {
 // collectClients updates and sends the per-client metrics that depend on a
 // working Technitium. It reports whether every request succeeded.
 func (c *Collector) collectClients(ctx context.Context, ch chan<- prometheus.Metric, minutes []minute, started time.Time) bool {
+	// The first usable chart sets the starting point, also when a request
+	// below fails, so the minutes after it are still counted later.
+	if c.clients.countedUntil.IsZero() {
+		c.clients.pending(minutes)
+	}
+
 	lastHour, err := c.api.TopClients(ctx, c.opts.ClientsLimit)
 	if err != nil {
 		c.logger.Warn("Top clients request failed", "err", err)
@@ -283,8 +299,7 @@ func (c *Collector) collectClients(ctx context.Context, ch chan<- prometheus.Met
 	}
 
 	// The last-hour list makes a client known before its first minute is
-	// counted, so Prometheus can scrape its counter at 0 first. Without that
-	// sample, increase() and rate() miss the first increment of a new series.
+	// counted, so its counter can be sent at 0 sooner.
 	now := c.now()
 	seen := make(map[string]bool, len(lastHour))
 	for _, client := range lastHour {
@@ -297,16 +312,21 @@ func (c *Collector) collectClients(ctx context.Context, ch chan<- prometheus.Met
 			boolValue(client.RateLimited), client.Name, series.name)
 	}
 
-	ok := c.catchUp(ctx, minutes, started)
-	c.clients.evict(c.now(), max(minClientSeriesLimit, c.opts.ClientsLimit))
-	return ok
+	return c.catchUp(ctx, minutes, started)
 }
 
-// sendClientCounters sends the per-client counters and their progress.
+// sendClientCounters sends the per-client counters and their progress. The
+// host name is a label of a separate info metric, so a changed name does not
+// start a new counter series.
 func (c *Collector) sendClientCounters(ch chan<- prometheus.Metric) {
 	for ip, series := range c.clients.series {
-		ch <- prometheus.MustNewConstMetric(clientQueriesDesc, prometheus.CounterValue,
-			series.queries, ip, series.name)
+		queries := 0.0
+		if series.exposed {
+			queries = series.queries
+		}
+		series.exposed = true
+		ch <- prometheus.MustNewConstMetric(clientQueriesDesc, prometheus.CounterValue, queries, ip)
+		ch <- prometheus.MustNewConstMetric(clientInfoDesc, prometheus.GaugeValue, 1, ip, series.name)
 	}
 	sendProgress(ch, "clients", c.clients.progress)
 }

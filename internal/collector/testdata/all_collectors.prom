@@ -16,10 +16,14 @@ technitium_blocked_zones 4
 # HELP technitium_cache_entries Number of entries in the DNS cache. Technitium field 'cachedEntries'.
 # TYPE technitium_cache_entries gauge
 technitium_cache_entries 2351
-# HELP technitium_client_queries_total DNS queries per client. Only the top clients of each minute are counted (--collector.clients.limit).
+# HELP technitium_client_info Reverse-lookup host name of a client with a query counter; empty when there is none. Always 1.
+# TYPE technitium_client_info gauge
+technitium_client_info{client_ip="192.168.1.10",client_name="laptop.lan"} 1
+technitium_client_info{client_ip="192.168.1.20",client_name=""} 1
+# HELP technitium_client_queries_total DNS queries per client. Only the top clients of each minute are counted (--collector.clients.limit). A new client is first sent at 0.
 # TYPE technitium_client_queries_total counter
-technitium_client_queries_total{client_ip="192.168.1.10",client_name="laptop.lan"} 14
-technitium_client_queries_total{client_ip="192.168.1.20",client_name=""} 4
+technitium_client_queries_total{client_ip="192.168.1.10"} 14
+technitium_client_queries_total{client_ip="192.168.1.20"} 4
 # HELP technitium_client_rate_limited Whether a client of the last hour's top clients is being rate limited (1) or not (0).
 # TYPE technitium_client_rate_limited gauge
 technitium_client_rate_limited{client_ip="192.168.1.10",client_name="laptop.lan"} 0

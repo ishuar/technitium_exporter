@@ -29,6 +29,10 @@ type clientSeries struct {
 	name       string
 	queries    float64
 	lastActive time.Time
+	// exposed is set once the series has been sent. Until then it is sent
+	// at 0 and its queries are held back, so Prometheus sees the series start
+	// at 0 and rate() and increase() include its first queries.
+	exposed bool
 }
 
 // clientCounters holds the per-client counters and their progress. They have

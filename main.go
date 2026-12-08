@@ -36,6 +36,10 @@ func main() {
 			return newMetricsHandler(b, cfg)
 		},
 	})
+	// Profiling is off unless asked for: it would be served on the metrics
+	// listener to anyone who can reach it.
+	kingpin.CommandLine.GetFlag("web.enable-pprof").Default("false")
+
 	if err := runner.Run(); err != nil {
 		if runner.Logger == nil {
 			// Flag parsing failed before a logger existed.
@@ -57,6 +61,7 @@ func newMetricsHandler(b *bootstrap.Bootstrap, cfg *config) (http.Handler, error
 	if err != nil {
 		return nil, err
 	}
+	warnOnPlaintextRemote(b.Logger, *cfg.url)
 	client, err := technitium.NewClient(*cfg.url, token, version.ComponentUserAgent(exporterName))
 	if err != nil {
 		return nil, err
