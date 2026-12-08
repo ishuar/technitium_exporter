@@ -1,0 +1,48 @@
+{
+	"response": {
+		"stats": {
+			"totalQueries": 30,
+			"totalNoError": 24,
+			"totalServerFailure": 1,
+			"totalNxDomain": 3,
+			"totalRefused": 0,
+			"totalAuthoritative": 4,
+			"totalRecursive": 14,
+			"totalCached": 10,
+			"totalBlocked": 5,
+			"totalDropped": 2,
+			"totalClients": 6,
+			"zones": 19,
+			"cachedEntries": 6330,
+			"allowedZones": 10,
+			"blockedZones": 1,
+			"allowListZones": 0,
+			"blockListZones": 307447
+		},
+		"mainChartData": {
+			"labelFormat": "HH:mm",
+			"labels": [
+				"2026-12-07T10:01:00.0000000Z",
+				"2026-12-07T10:02:00.0000000Z",
+				"2026-12-07T10:03:00.0000000Z",
+				"2026-12-07T10:04:00.0000000Z"
+			],
+			"datasets": [
+				{ "label": "Total", "backgroundColor": "rgba(102, 153, 255, 0.1)", "data": [10, 12, 8, 0] },
+				{ "label": "No Error", "data": [8, 10, 6, 0] },
+				{ "label": "Server Failure", "data": [0, 1, 0, 0] },
+				{ "label": "NX Domain", "data": [1, 1, 1, 0] },
+				{ "label": "Refused", "data": [0, 0, 0, 0] },
+				{ "label": "Authoritative", "data": [1, 2, 1, 0] },
+				{ "label": "Recursive", "data": [5, 6, 3, 0] },
+				{ "label": "Cached", "data": [3, 4, 3, 0] },
+				{ "label": "Blocked", "data": [2, 2, 1, 0] },
+				{ "label": "Dropped", "data": [1, 0, 1, 0] },
+				{ "label": "Clients", "data": [3, 4, 2, 0] }
+			]
+		},
+		"queryResponseChartData": { "labels": ["Recursive"], "datasets": [{ "data": [14] }] },
+		"topClients": [{ "name": "192.168.10.5", "domain": "server1.local", "hits": 20, "rateLimited": false }]
+	},
+	"status": "ok"
+}
