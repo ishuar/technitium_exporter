@@ -1,0 +1,24 @@
+# Build output
+/technitium_exporter
+/dist/
+coverage.out
+
+# Secrets and local configuration
+.env
+*.token
+web-config.yml
+
+# Local helper that compares the test fixtures with a live Technitium server.
+# Not published for now.
+/test/check_fixtures.py
+
+# Editors and operating system
+.idea/
+.vscode/
+.DS_Store
+
+/test/*
+
+# Local working files
+plan.md
+real_stats.json
