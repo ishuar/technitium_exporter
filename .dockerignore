@@ -1,0 +1,8 @@
+# The build context is an allow list: everything is left out, except what the
+# build needs. A new file, such as a token or a local note, can then never
+# reach the image or change the build cache.
+*
+!go.mod
+!go.sum
+!*.go
+!internal/
