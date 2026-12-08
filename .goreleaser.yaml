@@ -62,3 +62,7 @@ release:
   mode: keep-existing
   # Lets the Publish workflow run again for a tag after a failed upload.
   replace_existing_artifacts: true
+  # GitHub picks the latest release by date and version, so a Publish retry
+  # for an older tag cannot make it latest. Otherwise the image job would see
+  # the old tag as latest and move the "latest" image back.
+  make_latest: legacy

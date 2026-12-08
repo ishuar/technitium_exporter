@@ -286,7 +286,7 @@ Every archive and image has a signed build provenance. Check it with the
 
 ```bash
 gh attestation verify technitium_exporter_<version>_linux_amd64.tar.gz --repo ishuar/technitium_exporter
-gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner ishuar
+gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:v<version> --owner ishuar
 ```
 
 </details>
