@@ -1,0 +1,152 @@
+---
+# Builds and publishes the artifacts of a release tag that already exists:
+# binaries on the GitHub release page and a multi-architecture image on GHCR.
+#
+# The Release Please workflow calls it after it creates a release. Start it by
+# hand (Actions > Publish > Run workflow) to publish a tag again when a run
+# failed part of the way.
+name: Publish
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v0.1.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish again, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Two runs for the same tag never publish at the same time.
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test the tagged commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      # No cache in this workflow: a release is built from clean inputs only.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race -count=1 ./...
+
+  binaries:
+    name: Release binaries
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # upload the archives to the GitHub release
+      id-token: write # sign the build provenance
+      attestations: write # store the build provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Keep the version in step with .github/workflows/ci.yml.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.5
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Check an archive with: gh attestation verify <file> --repo <owner>/<repository>
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+
+  image:
+    name: Release container image
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      id-token: write # sign the build provenance
+      attestations: write # store the build provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Read the commit of the tag
+        id: commit
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # v1.2.3 gives the image tags 1.2.3, 1.2 and latest. The run is not
+      # started by a tag push, so the tag is passed as "value".
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+          annotations: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+        env:
+          # Annotate each platform image and the index that lists them.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+      # Keep the platforms in step with .github/workflows/ci.yml.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ steps.commit.outputs.sha }}
+            BRANCH=HEAD
+          # Full build record and a list of the software in the image.
+          # https://docs.docker.com/build/metadata/attestations/
+          provenance: mode=max
+          sbom: true
+          # zstd layers are smaller than gzip layers and unpack faster. Docker
+          # Engine 23 and containerd 1.5, or newer, can pull them.
+          # rewrite-timestamp sets every file time to SOURCE_DATE_EPOCH.
+          # https://docs.docker.com/build/exporters/image-registry/
+          outputs: >-
+            type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=19,force-compression=true,rewrite-timestamp=true
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.commit.outputs.epoch }}
+      # Check the image with:
+      # gh attestation verify oci://ghcr.io/<owner>/<repository>:<version> --owner <owner>
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
