@@ -1,9 +1,24 @@
 ---
 name: CI
 on:
+  # Runs only when a file changes that a job here reads: the Go source, the
+  # test data, or the build and release configuration. A change to
+  # documentation alone starts no run.
   pull_request:
+    paths: &ci-paths
+      - '**.go'
+      - '**/testdata/**'
+      - go.mod
+      - go.sum
+      - Makefile
+      - Dockerfile
+      - .dockerignore
+      - .goreleaser.yaml
+      - LICENSE # packed into the release archives
+      - .github/workflows/ci.yml
   push:
     branches: [main]
+    paths: *ci-paths
 
 permissions:
   contents: read
