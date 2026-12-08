@@ -27,10 +27,6 @@ coverage:
 fixes:
   - "github.com/ishuar/technitium_exporter/::"
 
-ignore:
-  - "**/testdata/**"
-  - "**/*_test.go"
-
 comment:
   layout: "condensed_header, diff, files"
   behavior: default

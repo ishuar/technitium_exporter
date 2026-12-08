@@ -36,8 +36,8 @@ jobs:
       - name: Run the tests with coverage
         run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
       # Uses a GitHub OIDC token, so no CODECOV_TOKEN secret is needed. Pull
-      # requests from forks get no OIDC token; the upload is skipped there and
-      # does not fail the job.
+      # requests from forks get no OIDC token; for them the action uploads
+      # without a token, which Codecov accepts for public repositories.
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

@@ -1,7 +1,5 @@
 <div align="center">
 
-<!-- <img src="assets/logo.png" alt="technitium_exporter logo" width="500" /> -->
-
 # technitium_exporter
 
 **Prometheus counters for [Technitium DNS Server](https://technitium.com/dns/) that `rate()` and `increase()` can use.**
@@ -58,13 +56,16 @@ About 5 minutes.
 3. **Check it.** Open `http://localhost:10064/metrics` and look for
    `technitium_up 1`. A `0` means the exporter cannot reach Technitium or the
    token is wrong.
-4. **Add it to Prometheus:**
+4. **Add it to Prometheus.** Replace `exporter-host` with the address at
+   which Prometheus reaches the exporter: its host name or IP, or its
+   container name when both run in the same Docker network. Use `localhost`
+   only when Prometheus runs on the same host, outside a container.
 
    ```yaml
    scrape_configs:
      - job_name: technitium
        static_configs:
-         - targets: ["localhost:10064"]
+         - targets: ["exporter-host:10064"]
    ```
 
 ## API token
@@ -292,9 +293,6 @@ gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner
 
 ## AI assistance
 
-<details>
-<summary>How AI was used to build this project</summary>
-
 > [!NOTE]
 > Most of the code, tests and documentation in this repository were written
 > with [Claude Code](https://claude.com/claude-code), an AI coding assistant
@@ -307,8 +305,6 @@ gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner
   responsible for it, however it was written.
 - **If something is wrong.** Open an issue. For a security problem, follow
   [SECURITY.md](SECURITY.md).
-
-</details>
 
 ## Licence
 
