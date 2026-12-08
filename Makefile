@@ -1,7 +1,6 @@
 # technitium_exporter build targets. Run `make help` for a list.
 
 BINARY   := technitium_exporter
-PKG      := github.com/ishuar/technitium_exporter
 
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 REVISION ?= $(shell git rev-parse --verify --quiet HEAD 2>/dev/null || echo unknown)

@@ -298,9 +298,11 @@ gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner
 > with [Claude Code](https://claude.com/claude-code), an AI coding assistant
 > from Anthropic, under the direction of the maintainer.
 
-- **How it is checked.** Every change must pass `make`: the format check, the
-  linter, and the tests with the race detector. The counters have also been
-  compared with the statistics of a real Technitium DNS Server.
+- **How it is checked.** Every change must pass CI: the format check, the
+  linter, the tests with the race detector, and a vulnerability scan. `make`
+  runs the format check, the linter and the tests locally before a push. The
+  counters have also been compared with the statistics of a real Technitium
+  DNS Server.
 - **Who is responsible.** The maintainer decides what is merged and is
   responsible for it, however it was written.
 - **If something is wrong.** Open an issue. For a security problem, follow
@@ -309,8 +311,6 @@ gh attestation verify oci://ghcr.io/ishuar/technitium_exporter:<version> --owner
 ## Licence
 
 [Apache License 2.0](LICENSE).
-
-This project is not affiliated with Technitium.
 
 <p align="right"><a href="#top">Back To Top ⬆️</a></p>
 
