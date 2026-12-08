@@ -1,0 +1,79 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    ":semanticCommits",
+    "schedule:weekly"
+  ],
+  "timezone": "Europe/Berlin",
+  "minimumReleaseAge": "3 days",
+  "semanticCommitScope": null,
+  "labels": ["dependencies"],
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "packageRules": [
+    {
+      "description": "Go modules and base images change what is shipped: commit as fix(deps), so that release-please makes a release",
+      "matchManagers": ["gomod", "dockerfile"],
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "A new digest of the same base image tag is a rebuild: commit as build:, which makes no release",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "semanticCommitType": "build",
+      "semanticCommitScope": null
+    },
+    {
+      "description": "GitHub Actions and workflow tool pins commit as ci: (hidden from the changelog)",
+      "matchManagers": ["github-actions", "custom.regex"],
+      "semanticCommitType": "ci",
+      "semanticCommitScope": null
+    },
+    {
+      "description": "Group non-major Go module bumps into one PR",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "go modules"
+    },
+    {
+      "description": "Group non-major GitHub Actions bumps and digest pins into one PR",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Raise the go line of go.mod and the golang image of the Dockerfile in one PR, so that both build with the same Go version",
+      "matchDepNames": ["go", "golang"],
+      "matchDatasources": ["golang-version", "docker"],
+      "groupName": "go toolchain"
+    },
+    {
+      "description": "Renovate leaves the go line of go.mod alone by default; bump makes it follow new Go releases",
+      "matchDatasources": ["golang-version"],
+      "rangeStrategy": "bump"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "golangci-lint version under golangci/golangci-lint-action `with.version`",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "uses: golangci/golangci-lint-action@[^\\n]*\\n\\s+with:\\n(?:\\s+[^\\n]*\\n)*?\\s+version:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "golangci/golangci-lint",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "GoReleaser version under goreleaser/goreleaser-action `with.version`",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "uses: goreleaser/goreleaser-action@[^\\n]*\\n\\s+with:\\n(?:\\s+[^\\n]*\\n)*?\\s+version:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "goreleaser/goreleaser",
+      "datasourceTemplate": "github-releases"
+    }
+  ]
+}
