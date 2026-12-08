@@ -38,6 +38,17 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
           persist-credentials: false
+      # The build provenance names the run's commit as the source. A run
+      # started by hand must therefore run on the tag itself.
+      - name: Check that the run is for the tagged commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          tagged="$(git rev-parse HEAD)"
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::${TAG} is commit ${tagged}, but this run is for ${GITHUB_SHA}. Start Publish with \"Use workflow from\" set to the tag ${TAG}."
+            exit 1
+          fi
       # No cache in this workflow: a release is built from clean inputs only.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -102,15 +113,28 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # v1.2.3 gives the image tags 1.2.3, 1.2 and latest. The run is not
-      # started by a tag push, so the tag is passed as "value".
+      # A retry for an older release must not move "latest" or the minor tag
+      # back, so only the latest GitHub release gets them.
+      - name: Check whether the tag is the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if [ "$latest" = "$TAG" ]; then echo "value=true"; else echo "value=false"; fi >> "$GITHUB_OUTPUT"
+      # v1.2.3 gives the image tags 1.2.3, and for the latest release also 1.2
+      # and latest. The run is not started by a tag push, so the tag is passed
+      # as "value".
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=semver,pattern={{version}},value=${{ inputs.tag }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }},enable=${{ steps.latest.outputs.value }}
+          flavor: |
+            latest=${{ steps.latest.outputs.value }}
           labels: |
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
           annotations: |
