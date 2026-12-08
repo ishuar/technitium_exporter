@@ -1,0 +1,35 @@
+# HELP technitium_blocked_queries_total DNS queries that were blocked, by this server or by its upstream. From Technitium's per-minute 'Blocked'.
+# TYPE technitium_blocked_queries_total counter
+technitium_blocked_queries_total 0
+# HELP technitium_dropped_queries_total DNS queries that were dropped without a response. From Technitium's per-minute 'Dropped'.
+# TYPE technitium_dropped_queries_total counter
+technitium_dropped_queries_total 0
+# HELP technitium_missed_seconds_total Seconds of statistics that had left Technitium's last-hour chart before the exporter counted them. The queries of that time are missing from the counters.
+# TYPE technitium_missed_seconds_total counter
+technitium_missed_seconds_total{scope="clients"} 0
+technitium_missed_seconds_total{scope="server"} 0
+# HELP technitium_queries_total DNS queries received, including dropped ones. Counted since the exporter started, from Technitium's per-minute 'Total'.
+# TYPE technitium_queries_total counter
+technitium_queries_total 0
+# HELP technitium_query_resolutions_total DNS queries by how they were answered. A query blocked by the upstream server is also counted here as recursive or cached.
+# TYPE technitium_query_resolutions_total counter
+technitium_query_resolutions_total{resolution="authoritative"} 0
+technitium_query_resolutions_total{resolution="cached"} 0
+technitium_query_resolutions_total{resolution="recursive"} 0
+# HELP technitium_responses_total DNS responses by response code. Technitium tracks only these four codes, and dropped queries have none, so the sum can be lower than technitium_queries_total.
+# TYPE technitium_responses_total counter
+technitium_responses_total{rcode="NOERROR"} 0
+technitium_responses_total{rcode="NXDOMAIN"} 0
+technitium_responses_total{rcode="REFUSED"} 0
+technitium_responses_total{rcode="SERVFAIL"} 0
+# HELP technitium_scrape_collector_success Whether a part of the scrape succeeded (1) or not (0).
+# TYPE technitium_scrape_collector_success gauge
+technitium_scrape_collector_success{collector="clients"} 0
+technitium_scrape_collector_success{collector="queries"} 0
+technitium_scrape_collector_success{collector="top_domains"} 0
+# HELP technitium_scrape_duration_seconds Time the exporter spent querying Technitium for this scrape.
+# TYPE technitium_scrape_duration_seconds gauge
+technitium_scrape_duration_seconds 0
+# HELP technitium_up Whether the last statistics request to Technitium succeeded (1) or not (0).
+# TYPE technitium_up gauge
+technitium_up 0

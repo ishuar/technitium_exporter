@@ -1,0 +1,78 @@
+# HELP technitium_allow_list_zones Number of zones loaded from allow lists. Technitium field 'allowListZones'.
+# TYPE technitium_allow_list_zones gauge
+technitium_allow_list_zones 5
+# HELP technitium_allowed_zones Number of manually allowed zones. Technitium field 'allowedZones'.
+# TYPE technitium_allowed_zones gauge
+technitium_allowed_zones 3
+# HELP technitium_block_list_zones Number of zones loaded from block lists. Technitium field 'blockListZones'.
+# TYPE technitium_block_list_zones gauge
+technitium_block_list_zones 307447
+# HELP technitium_blocked_queries_total DNS queries that were blocked, by this server or by its upstream. From Technitium's per-minute 'Blocked'.
+# TYPE technitium_blocked_queries_total counter
+technitium_blocked_queries_total 5
+# HELP technitium_blocked_zones Number of manually blocked zones. Technitium field 'blockedZones'.
+# TYPE technitium_blocked_zones gauge
+technitium_blocked_zones 4
+# HELP technitium_cache_entries Number of entries in the DNS cache. Technitium field 'cachedEntries'.
+# TYPE technitium_cache_entries gauge
+technitium_cache_entries 2351
+# HELP technitium_client_info Reverse-lookup host name of a client with a query counter; empty when there is none. Always 1.
+# TYPE technitium_client_info gauge
+technitium_client_info{client_ip="192.168.1.10",client_name="laptop.lan"} 1
+technitium_client_info{client_ip="192.168.1.20",client_name=""} 1
+# HELP technitium_client_queries_total DNS queries per client. Only the top clients of each minute are counted (--collector.clients.limit). A new client is first sent at 0.
+# TYPE technitium_client_queries_total counter
+technitium_client_queries_total{client_ip="192.168.1.10"} 14
+technitium_client_queries_total{client_ip="192.168.1.20"} 4
+# HELP technitium_client_rate_limited Whether a client of the last hour's top clients is being rate limited (1) or not (0).
+# TYPE technitium_client_rate_limited gauge
+technitium_client_rate_limited{client_ip="192.168.1.10",client_name="laptop.lan"} 0
+technitium_client_rate_limited{client_ip="192.168.1.20",client_name=""} 1
+# HELP technitium_clients_last_hour Number of distinct clients in the last hour (rolling window). Technitium field 'totalClients'.
+# TYPE technitium_clients_last_hour gauge
+technitium_clients_last_hour 16
+# HELP technitium_domain_blocked_queries_last_hour Blocked queries per domain in the last hour (rolling window), for the most blocked domains only.
+# TYPE technitium_domain_blocked_queries_last_hour gauge
+technitium_domain_blocked_queries_last_hour{domain="ads.example"} 9
+# HELP technitium_domain_queries_last_hour Answered queries per domain in the last hour (rolling window), for the most queried domains only.
+# TYPE technitium_domain_queries_last_hour gauge
+technitium_domain_queries_last_hour{domain="example.org"} 42
+# HELP technitium_dropped_queries_total DNS queries that were dropped without a response. From Technitium's per-minute 'Dropped'.
+# TYPE technitium_dropped_queries_total counter
+technitium_dropped_queries_total 2
+# HELP technitium_last_counted_minute_timestamp_seconds End of the last minute added to the counters, as Unix time on Technitium's clock. The counters are behind by time() minus this value.
+# TYPE technitium_last_counted_minute_timestamp_seconds gauge
+technitium_last_counted_minute_timestamp_seconds{scope="clients"} 1.79663766e+09
+technitium_last_counted_minute_timestamp_seconds{scope="server"} 1.79663766e+09
+# HELP technitium_missed_seconds_total Seconds of statistics that had left Technitium's last-hour chart before the exporter counted them. The queries of that time are missing from the counters.
+# TYPE technitium_missed_seconds_total counter
+technitium_missed_seconds_total{scope="clients"} 0
+technitium_missed_seconds_total{scope="server"} 0
+# HELP technitium_queries_total DNS queries received, including dropped ones. Counted since the exporter started, from Technitium's per-minute 'Total'.
+# TYPE technitium_queries_total counter
+technitium_queries_total 20
+# HELP technitium_query_resolutions_total DNS queries by how they were answered. A query blocked by the upstream server is also counted here as recursive or cached.
+# TYPE technitium_query_resolutions_total counter
+technitium_query_resolutions_total{resolution="authoritative"} 4
+technitium_query_resolutions_total{resolution="cached"} 6
+technitium_query_resolutions_total{resolution="recursive"} 8
+# HELP technitium_responses_total DNS responses by response code. Technitium tracks only these four codes, and dropped queries have none, so the sum can be lower than technitium_queries_total.
+# TYPE technitium_responses_total counter
+technitium_responses_total{rcode="NOERROR"} 12
+technitium_responses_total{rcode="NXDOMAIN"} 3
+technitium_responses_total{rcode="REFUSED"} 2
+technitium_responses_total{rcode="SERVFAIL"} 1
+# HELP technitium_scrape_collector_success Whether a part of the scrape succeeded (1) or not (0).
+# TYPE technitium_scrape_collector_success gauge
+technitium_scrape_collector_success{collector="clients"} 1
+technitium_scrape_collector_success{collector="queries"} 1
+technitium_scrape_collector_success{collector="top_domains"} 1
+# HELP technitium_scrape_duration_seconds Time the exporter spent querying Technitium for this scrape.
+# TYPE technitium_scrape_duration_seconds gauge
+technitium_scrape_duration_seconds 0
+# HELP technitium_up Whether the last statistics request to Technitium succeeded (1) or not (0).
+# TYPE technitium_up gauge
+technitium_up 1
+# HELP technitium_zones Number of zones hosted by the server. Technitium field 'zones'.
+# TYPE technitium_zones gauge
+technitium_zones 2

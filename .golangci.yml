@@ -1,0 +1,56 @@
+# golangci-lint v2 configuration.
+# The base follows the Prometheus community exporters:
+# https://github.com/prometheus-community/ecs_exporter/blob/main/.golangci.yml
+# The other linters add checks for errors, HTTP, contexts, security and tests.
+# https://golangci-lint.run/docs/linters/
+version: "2"
+linters:
+  enable:
+    - bodyclose
+    - contextcheck
+    - durationcheck
+    - errname
+    - errorlint
+    - forcetypeassert
+    - gocritic
+    - gosec
+    - misspell
+    - modernize
+    - nilerr
+    - noctx
+    - nolintlint
+    - perfsprint
+    - promlinter
+    - revive
+    - sloglint
+    - thelper
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - usetesting
+  settings:
+    errcheck:
+      exclude-functions:
+        - (net/http.ResponseWriter).Write
+    # A nolint comment must name the linter and give the reason.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - std-error-handling
+    rules:
+      - linters:
+          - errcheck
+          - gosec
+        path: _test.go
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/ishuar/technitium_exporter
