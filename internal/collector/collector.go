@@ -320,12 +320,11 @@ func (c *Collector) collectClients(ctx context.Context, ch chan<- prometheus.Met
 // start a new counter series.
 func (c *Collector) sendClientCounters(ch chan<- prometheus.Metric) {
 	for ip, series := range c.clients.series {
-		queries := 0.0
 		if series.exposed {
-			queries = series.queries
+			series.sent = series.queries
 		}
 		series.exposed = true
-		ch <- prometheus.MustNewConstMetric(clientQueriesDesc, prometheus.CounterValue, queries, ip)
+		ch <- prometheus.MustNewConstMetric(clientQueriesDesc, prometheus.CounterValue, series.sent, ip)
 		ch <- prometheus.MustNewConstMetric(clientInfoDesc, prometheus.GaugeValue, 1, ip, series.name)
 	}
 	sendProgress(ch, "clients", c.clients.progress)

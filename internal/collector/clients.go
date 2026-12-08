@@ -33,6 +33,9 @@ type clientSeries struct {
 	// at 0 and its queries are held back, so Prometheus sees the series start
 	// at 0 and rate() and increase() include its first queries.
 	exposed bool
+	// sent is the value last sent. A series whose queries differ from it has
+	// counts that were never sent and is not evicted yet.
+	sent float64
 }
 
 // clientCounters holds the per-client counters and their progress. They have
@@ -45,13 +48,14 @@ type clientCounters struct {
 
 // touch returns the series of a client, creating it at 0 if needed, and marks
 // the client as active. A host name that is missing from one response does
-// not replace a known one.
+// not replace a known one. A series that has been idle for clientIdleTimeout
+// starts again at 0, as if it had been evicted before.
 func (c *clientCounters) touch(ip, name string, now time.Time) *clientSeries {
 	if c.series == nil {
 		c.series = make(map[string]*clientSeries)
 	}
 	series, ok := c.series[ip]
-	if !ok {
+	if !ok || now.Sub(series.lastActive) >= clientIdleTimeout {
 		series = &clientSeries{}
 		c.series[ip] = series
 	}
@@ -65,9 +69,12 @@ func (c *clientCounters) touch(ip, name string, now time.Time) *clientSeries {
 // evict removes clients that have been idle for clientIdleTimeout, then the
 // longest idle ones above limit. A removed client that returns starts again
 // at 0, which Prometheus treats as a counter reset.
+//
+// A series with counts that have not been sent yet is kept until they are, so
+// the cap can be exceeded by the clients counted in the last two scrapes.
 func (c *clientCounters) evict(now time.Time, limit int) {
 	for ip, series := range c.series {
-		if now.Sub(series.lastActive) >= clientIdleTimeout {
+		if series.queries == series.sent && now.Sub(series.lastActive) >= clientIdleTimeout {
 			delete(c.series, ip)
 		}
 	}
@@ -76,9 +83,12 @@ func (c *clientCounters) evict(now time.Time, limit int) {
 		return
 	}
 	ips := make([]string, 0, len(c.series))
-	for ip := range c.series {
-		ips = append(ips, ip)
+	for ip, series := range c.series {
+		if series.queries == series.sent {
+			ips = append(ips, ip)
+		}
 	}
+	excess = min(excess, len(ips))
 	sort.Slice(ips, func(i, j int) bool {
 		a, b := c.series[ips[i]], c.series[ips[j]]
 		if !a.lastActive.Equal(b.lastActive) {

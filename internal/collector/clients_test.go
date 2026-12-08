@@ -383,15 +383,25 @@ func TestClientSeriesAreCapped(t *testing.T) {
 	for n := range extra {
 		second = append(second, technitium.TopClient{Name: fmt.Sprintf("10.9.0.%d", n), Hits: 1})
 	}
+	oldest := `technitium_client_queries_total{client_ip="10.0.0.0"}`
 
 	api.stats = statsOf(chartOf(run(0, 5, 1)...))
 	api.perMinute[at(1)] = first
-	scrape(t, c)
+	got := scrape(t, c)
+	got.want(t, oldest, 0)
 
+	// Over the cap, but the counts of the first clients have not been sent:
+	// they are sent before the series is removed.
 	clock.advance(time.Minute)
 	api.stats = statsOf(chartOf(run(0, 5, 1, 1)...))
 	api.perMinute[at(2)] = second
-	scrape(t, c)
+	got = scrape(t, c)
+	got.want(t, oldest, 1)
+	got.absent(t, laptop)
+
+	clock.advance(time.Minute)
+	got = scrape(t, c)
+	got.absent(t, oldest)
 
 	if got := len(c.clients.series); got != minClientSeriesLimit {
 		t.Errorf("client series = %d, want the cap of %d", got, minClientSeriesLimit)
@@ -402,6 +412,23 @@ func TestClientSeriesAreCapped(t *testing.T) {
 			t.Errorf("recently active client %s was removed", client.Name)
 		}
 	}
+}
+
+func TestClientReturningAfterTheIdleTimeoutStartsAgain(t *testing.T) {
+	api, c, clock := newClientsTest(t)
+	api.stats = statsOf(chartOf(run(0, 5, 1)...))
+	api.perMinute[at(1)] = []technitium.TopClient{hits(laptopClient, 1)}
+	scrape(t, c)
+	scrape(t, c)
+
+	// No scrape for the whole idle time; then the address returns without
+	// a host name.
+	clock.advance(clientIdleTimeout)
+	api.lastHour = []technitium.TopClient{{Name: laptopClient.Name}}
+	got := scrape(t, c)
+
+	got.want(t, laptop, 0)
+	got.want(t, `technitium_client_info{client_ip="192.168.1.10",client_name=""}`, 1)
 }
 
 func TestFailedFirstTopClientsRequestStillSetsTheStartingPoint(t *testing.T) {
