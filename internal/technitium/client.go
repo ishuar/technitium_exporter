@@ -61,8 +61,10 @@ func NewClient(baseURL, token, userAgent string) (*Client, error) {
 	if u.Host == "" {
 		return nil, fmt.Errorf("technitium URL %q has no host", baseURL)
 	}
-	if u.User != nil || u.RawQuery != "" {
-		return nil, errors.New("technitium URL must not contain credentials or a query string")
+	// Check the raw string: url.Parse drops an empty query ("?") or a bare
+	// fragment ("#"), and either would corrupt the API paths appended later.
+	if u.User != nil || strings.ContainsAny(baseURL, "?#") {
+		return nil, errors.New("technitium URL must not contain credentials, a query string or a fragment")
 	}
 	if token == "" {
 		return nil, errors.New("technitium API token is empty")
@@ -223,7 +225,9 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 	case "invalid-token":
 		return ErrInvalidToken
 	default:
-		return &APIError{Status: envelope.Status, Message: envelope.ErrorMessage}
+		// The message is server-controlled; remove the token in case it is echoed.
+		msg := strings.ReplaceAll(envelope.ErrorMessage, c.token, "[REDACTED]")
+		return &APIError{Status: envelope.Status, Message: msg}
 	}
 
 	if len(envelope.Response) == 0 {

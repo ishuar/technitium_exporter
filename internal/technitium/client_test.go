@@ -49,6 +49,9 @@ func TestNewClientValidatesItsArguments(t *testing.T) {
 		{"no host", "http://", testToken, true},
 		{"credentials in URL", "http://admin:pw@localhost:5380", testToken, true},
 		{"query string in URL", "http://localhost:5380/?token=abc", testToken, true},
+		{"empty query in URL", "http://localhost:5380/?", testToken, true},
+		{"fragment in URL", "http://localhost:5380/#dashboard", testToken, true},
+		{"bare fragment in URL", "http://localhost:5380#", testToken, true},
 		{"empty token", "http://localhost:5380", "", true},
 	}
 	for _, tt := range tests {
@@ -220,6 +223,7 @@ func TestErrorsNeverContainTheToken(t *testing.T) {
 		"HTTP error":    newTestClient(t, respond(http.StatusInternalServerError, "token="+testToken)),
 		"not JSON":      newTestClient(t, respond(http.StatusOK, "not json")),
 		"invalid token": newTestClient(t, respond(http.StatusOK, `{"status":"invalid-token"}`)),
+		"API error":     newTestClient(t, respond(http.StatusOK, `{"status":"error","errorMessage":"bad token `+testToken+`"}`)),
 	}
 	for name, client := range clients {
 		t.Run(name, func(t *testing.T) {
