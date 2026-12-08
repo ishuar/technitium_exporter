@@ -1,5 +1,10 @@
 # Changelog
 
+All notable changes to this project are documented here.
+[release-please](https://github.com/googleapis/release-please) writes the
+entries from the commit messages, and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## 0.1.0 (2026-12-08)
 
 
@@ -12,10 +17,3 @@
 * Technitium API client ([#1](https://github.com/ishuar/technitium_exporter/issues/1)) ([0a5e44b](https://github.com/ishuar/technitium_exporter/commit/0a5e44b752b514cf0aa9b87d7bab69a236ce78b3))
 * technitium_last_counted_minute_timestamp_seconds and technitium_missed_seconds_total to show counter completeness ([2d63bfa](https://github.com/ishuar/technitium_exporter/commit/2d63bfa9a335963055b96c4f69c6a925da967fbd))
 * TLS and basic auth for the metrics endpoint through the Prometheus exporter toolkit ([2d63bfa](https://github.com/ishuar/technitium_exporter/commit/2d63bfa9a335963055b96c4f69c6a925da967fbd))
-
-## Changelog
-
-All notable changes to this project are documented here.
-[release-please](https://github.com/googleapis/release-please) writes the
-entries from the commit messages, and the project uses
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
