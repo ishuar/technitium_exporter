@@ -431,6 +431,21 @@ func TestClientReturningAfterTheIdleTimeoutStartsAgain(t *testing.T) {
 	got.want(t, `technitium_client_info{client_ip="192.168.1.10",client_name=""}`, 1)
 }
 
+func TestUnsentCountsSurviveAReturnAfterTheIdleTimeout(t *testing.T) {
+	api, c, clock := newClientsTest(t)
+	api.stats = statsOf(chartOf(run(0, 5, 4)...))
+	api.perMinute[at(1)] = []technitium.TopClient{hits(tabletClient, 4)}
+	got := scrape(t, c)
+	got.want(t, tablet, 0)
+
+	// The next scrape comes only after the idle timeout, and the tablet is
+	// back in the last-hour list: its held-back count is still sent.
+	clock.advance(clientIdleTimeout)
+	api.lastHour = []technitium.TopClient{tabletClient}
+	got = scrape(t, c)
+	got.want(t, tablet, 4)
+}
+
 func TestFailedFirstTopClientsRequestStillSetsTheStartingPoint(t *testing.T) {
 	api := &fakeAPI{
 		stats:        statsOf(chartOf(run(0, 5)...)),

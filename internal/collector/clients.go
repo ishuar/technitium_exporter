@@ -49,13 +49,14 @@ type clientCounters struct {
 // touch returns the series of a client, creating it at 0 if needed, and marks
 // the client as active. A host name that is missing from one response does
 // not replace a known one. A series that has been idle for clientIdleTimeout
-// starts again at 0, as if it had been evicted before.
+// starts again at 0, as if it had been evicted before, unless it has counts
+// that were never sent: like evict, it keeps those and continues.
 func (c *clientCounters) touch(ip, name string, now time.Time) *clientSeries {
 	if c.series == nil {
 		c.series = make(map[string]*clientSeries)
 	}
 	series, ok := c.series[ip]
-	if !ok || now.Sub(series.lastActive) >= clientIdleTimeout {
+	if !ok || (series.queries == series.sent && now.Sub(series.lastActive) >= clientIdleTimeout) {
 		series = &clientSeries{}
 		c.series[ip] = series
 	}
