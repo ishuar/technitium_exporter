@@ -1,0 +1,64 @@
+# GoReleaser builds the release binaries. The container image is built by
+# .github/workflows/publish.yml from the Dockerfile.
+# https://goreleaser.com/customization/
+version: 2
+
+project_name: technitium_exporter
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    # File times and the build date come from the commit, so the same commit
+    # always gives the same binaries.
+    # https://goreleaser.com/blog/reproducible-builds/
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+      - -X github.com/prometheus/common/version.Version={{ .Version }}
+      - -X github.com/prometheus/common/version.Revision={{ .FullCommit }}
+      - -X github.com/prometheus/common/version.Branch={{ .Branch }}
+      - -X github.com/prometheus/common/version.BuildUser=goreleaser
+      - -X github.com/prometheus/common/version.BuildDate={{ .CommitDate }}
+
+archives:
+  - formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+
+# release-please writes CHANGELOG.md and the release notes.
+changelog:
+  disable: true
+
+release:
+  # Stated explicitly, so the configuration does not depend on the git remote.
+  github:
+    owner: ishuar
+    name: technitium_exporter
+  # release-please creates the GitHub release; GoReleaser adds the files to it
+  # and leaves its notes alone.
+  mode: keep-existing
+  # Lets the Publish workflow run again for a tag after a failed upload.
+  replace_existing_artifacts: true
