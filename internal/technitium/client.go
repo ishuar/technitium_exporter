@@ -50,16 +50,19 @@ type Client struct {
 // NewClient returns a client for the server at baseURL, for example
 // "http://localhost:5380". The token is an API token of a user that may view
 // the dashboard.
+//
+// Errors never repeat the URL, which may hold credentials.
 func NewClient(baseURL, token, userAgent string) (*Client, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parsing Technitium URL: %w", err)
+		// The parser error quotes the URL or parts of it, so it is dropped.
+		return nil, errors.New("technitium URL is not a valid URL")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil, fmt.Errorf("technitium URL %q must start with http:// or https://", baseURL)
+		return nil, errors.New("technitium URL must start with http:// or https://")
 	}
 	if u.Host == "" {
-		return nil, fmt.Errorf("technitium URL %q has no host", baseURL)
+		return nil, errors.New("technitium URL has no host")
 	}
 	// Check the raw string: url.Parse drops an empty query ("?") or a bare
 	// fragment ("#"), and either would corrupt the API paths appended later.
@@ -200,7 +203,7 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 		}
 		// Transport errors can quote server-controlled text, such as a
 		// malformed Location header; remove the token in case it is echoed.
-		return fmt.Errorf("technitium: %s", strings.ReplaceAll(err.Error(), c.token, "[REDACTED]"))
+		return fmt.Errorf("technitium: %s", c.redact(err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -231,8 +234,7 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 		return ErrInvalidToken
 	default:
 		// The message is server-controlled; remove the token in case it is echoed.
-		msg := strings.ReplaceAll(envelope.ErrorMessage, c.token, "[REDACTED]")
-		return &APIError{Status: envelope.Status, Message: msg}
+		return &APIError{Status: envelope.Status, Message: c.redact(envelope.ErrorMessage)}
 	}
 
 	if len(envelope.Response) == 0 {
@@ -242,4 +244,16 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 		return fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
 	}
 	return nil
+}
+
+// redact removes the token from server-controlled text: as written, and as
+// %q quoting escapes it, once or nested, as Go's error messages do.
+func (c *Client) redact(s string) string {
+	token := c.token
+	for range 3 {
+		s = strings.ReplaceAll(s, token, "[REDACTED]")
+		quoted := strconv.Quote(token)
+		token = quoted[1 : len(quoted)-1]
+	}
+	return s
 }

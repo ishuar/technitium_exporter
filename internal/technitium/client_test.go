@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -229,16 +230,67 @@ func TestErrorsNeverContainTheToken(t *testing.T) {
 		}),
 		"API error": newTestClient(t, respond(http.StatusOK, `{"status":"error","errorMessage":"bad token `+testToken+`"}`)),
 	}
+	// Go quotes a malformed Location header with %q, which escapes a double
+	// quote in the token; the escaped form must not appear either.
+	quotedToken := `tok"en\1234`
+	quoting := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "%zz"+quotedToken)
+		w.WriteHeader(http.StatusFound)
+	}))
+	t.Cleanup(quoting.Close)
+	quotingClient, err := NewClient(quoting.URL, quotedToken, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := map[*Client]string{quotingClient: quotedToken}
+	clients["bad redirect, token with quote"] = quotingClient
+
 	for name, client := range clients {
 		t.Run(name, func(t *testing.T) {
 			_, err := client.Stats(context.Background())
 			if err == nil {
 				t.Fatal("want an error")
 			}
-			if strings.Contains(err.Error(), testToken) {
-				t.Errorf("error contains the token: %v", err)
+			token := testToken
+			if tok, ok := tokens[client]; ok {
+				token = tok
+			}
+			for _, form := range tokenForms(token) {
+				if strings.Contains(err.Error(), form) {
+					t.Errorf("error contains the token as %q: %v", form, err)
+				}
 			}
 		})
+	}
+}
+
+// tokenForms returns the token as written and as %q quoting escapes it,
+// once and twice.
+func tokenForms(token string) []string {
+	forms := []string{token}
+	for range 2 {
+		q := strconv.Quote(forms[len(forms)-1])
+		forms = append(forms, q[1:len(q)-1])
+	}
+	return forms
+}
+
+func TestNewClientErrorsNeverContainTheURLCredentials(t *testing.T) {
+	for _, baseURL := range []string{
+		"admin:hunter2@localhost:5380",
+		"ftp://admin:hunter2@localhost",
+		"http://admin:hunter2@",
+		"http://admin:hunter2@localhost:bad",
+		"http://admin:hunter2@local\x7fhost",
+	} {
+		_, err := NewClient(baseURL, testToken, "")
+		if err == nil {
+			t.Errorf("NewClient(%q) succeeded, want an error", baseURL)
+			continue
+		}
+		if strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("NewClient(%q) error contains the password: %v", baseURL, err)
+		}
 	}
 }
 
