@@ -8,9 +8,11 @@ linters:
   enable:
     - bodyclose
     - contextcheck
+    - depguard
     - durationcheck
     - errname
     - errorlint
+    - forbidigo
     - forcetypeassert
     - gocritic
     - gosec
@@ -29,6 +31,25 @@ linters:
     - usestdlibvars
     - usetesting
   settings:
+    # The exporter is one small binary. A new dependency is a decision of the
+    # maintainer: it is added here first.
+    depguard:
+      rules:
+        dependencies:
+          allow:
+            - $gostd
+            - github.com/ishuar/technitium_exporter
+            - github.com/alecthomas/kingpin/v2
+            - github.com/prometheus/client_golang
+            - github.com/prometheus/client_model
+            - github.com/prometheus/common
+            - github.com/prometheus/exporter-toolkit
+    # Technitium is queried when Prometheus scrapes the exporter, and at no
+    # other time. See docs/design.md.
+    forbidigo:
+      forbid:
+        - pattern: ^time\.(NewTicker|Tick|AfterFunc)$
+          msg: the exporter queries Technitium only during a scrape; it has no timers (docs/design.md)
     errcheck:
       exclude-functions:
         - (net/http.ResponseWriter).Write
@@ -44,6 +65,7 @@ linters:
     rules:
       - linters:
           - errcheck
+          - forbidigo
           - gosec
         path: _test.go
 formatters:

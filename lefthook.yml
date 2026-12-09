@@ -1,0 +1,9 @@
+# Git hooks, run by lefthook (https://lefthook.dev).
+# Install them once per clone:  lefthook install
+#
+# A commit is refused while the gate is red. CI runs the same checks, so a
+# commit made with --no-verify fails there.
+pre-commit:
+  commands:
+    check:
+      run: make check

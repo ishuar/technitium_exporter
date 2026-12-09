@@ -18,20 +18,47 @@ LDFLAGS := -s -w \
 .DEFAULT_GOAL := all
 
 .PHONY: all
-all: fmt-check lint test build ## Run every check and build the binary
+all: check
+
+# The gate. A change is done when this exits 0. The git hook (lefthook.yml),
+# the Claude Code stop hook (.claude/settings.json) and CI run these targets.
+.PHONY: check
+check: tidy-check fmt-check lint test cover-check guards agents-check build smoke ## The gate: run every check and build the binary
 
 .PHONY: build
 build: ## Build the binary into ./technitium_exporter
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) .
 
+.PHONY: smoke
+smoke: build ## Check that the built binary starts
+	./$(BINARY) --version
+
+.PHONY: tidy-check
+tidy-check: ## Fail if go.mod or go.sum is not tidy
+	go mod tidy -diff
+
 .PHONY: test
-test: ## Run the tests with the race detector
-	go test -race -count=1 ./...
+test: ## Run the tests with the race detector and write coverage.out
+	go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
 
 .PHONY: cover
-cover: ## Run the tests and print the coverage per function
-	go test -count=1 -coverprofile=coverage.out ./...
+cover: test ## Run the tests and print the coverage per function
 	go tool cover -func=coverage.out
+
+.PHONY: cover-check
+cover-check: ## Fail if a package is below its coverage floor; needs coverage.out from `make test`
+	./scripts/check-coverage.sh coverage.out
+
+.PHONY: guards
+guards: ## Fail if a guard test of scripts/guard-tests.txt is missing, skipped or failing
+	./scripts/check-guards.sh scripts/guard-tests.txt
+
+.PHONY: agents-check
+agents-check: ## Fail if AGENTS.md is longer than 100 lines
+	@lines=$$(wc -l < AGENTS.md | tr -d ' '); \
+	if [ "$$lines" -gt 100 ]; then \
+		echo "AGENTS.md has $$lines lines; the limit is 100. Move detail to docs/design.md."; exit 1; \
+	fi
 
 .PHONY: golden
 golden: ## Rewrite the golden files of the collector tests; review the diff
@@ -60,4 +87,4 @@ clean: ## Remove build output
 
 .PHONY: help
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-13s %s\n", $$1, $$2}'
