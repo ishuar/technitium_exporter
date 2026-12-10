@@ -12,7 +12,6 @@
       "Bash(git push * main)",
       "Bash(git push *:main)",
       "Bash(git push * main:*)",
-      "Bash(git tag *)",
       "Bash(gh release create *)",
       "Bash(gh release edit *)",
       "Bash(gh release delete *)",
@@ -21,19 +20,7 @@
     ],
     "ask": [
       "Bash(git push)",
-      "Bash(git push *)",
-      "Edit(/AGENTS.md)",
-      "Edit(/CLAUDE.md)",
-      "Edit(/Makefile)",
-      "Edit(/.golangci.yml)",
-      "Edit(/lefthook.yml)",
-      "Edit(/codecov.yml)",
-      "Edit(/scripts/**)",
-      "Edit(/.github/**)",
-      "Edit(/.claude/**)",
-      "Edit(/.goreleaser.yaml)",
-      "Edit(/release-please-config.json)",
-      "Edit(/.release-please-manifest.json)"
+      "Bash(git push *)"
     ]
   },
   "hooks": {

@@ -48,9 +48,6 @@ that change in the current task; never change one to make a check pass.
 `.github/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `.goreleaser.yaml`,
 `release-please-config.json`, `.release-please-manifest.json`.
 
-Claude Code asks the maintainer before it edits them
-(`.claude/settings.json`).
-
 ## Git
 
 - Commit only when the maintainer asks. Work on a branch, never on `main`.
