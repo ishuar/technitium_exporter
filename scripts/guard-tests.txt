@@ -1,0 +1,20 @@
+# Guard tests. Each one pins a hard rule of AGENTS.md.
+# `make guards` fails if a test listed here is missing, skipped or failing.
+# Format: <package> <test name>. Only the maintainer removes a line.
+
+# Exactly-once counting
+./internal/collector TestEachFinalisedMinuteIsCountedOnce
+./internal/collector TestNewestChartEntryIsNotCountedUntilItIsFinalised
+./internal/collector TestConcurrentScrapesCountEachMinuteOnce
+./internal/collector TestClientMinutesAreCountedOnce
+
+# Token secrecy
+./internal/technitium TestErrorsNeverContainTheToken
+./internal/technitium TestNewClientErrorsNeverContainTheURLCredentials
+./internal/technitium TestRedirectsAreNotFollowed
+./internal/technitium TestStatsSendsTheDocumentedRequest
+
+# Metric contract
+./internal/collector TestGoldenOutput
+./internal/collector TestMetricsFollowThePrometheusNamingRules
+./internal/collector TestDocumentedMetricsMatchTheGoldenOutput

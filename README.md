@@ -257,14 +257,19 @@ topk(10, increase(technitium_client_queries_total[1h]))
 ## Development
 
 ```bash
-make            # format check, lint, tests, build
-make test       # tests with the race detector
-make golden     # rewrite the expected metric output after an intended change
-make help       # all targets
+make check        # the gate: format, lint, tests, coverage floors, guard tests, build
+make test         # tests with the race detector
+make golden       # rewrite the expected metric output after an intended change
+make help         # all targets
+lefthook install  # once per clone: run the gate before a commit that changes Go code
 ```
 
 The code is two packages: `internal/technitium` talks to the API, and
 `internal/collector` turns the answers into metrics.
+
+[AGENTS.md](AGENTS.md) holds the rules for every change, for coding agents and
+for people, and names the check behind each rule.
+[docs/design.md](docs/design.md) explains the design decisions.
 
 <details>
 <summary><b>Releases and verifying downloads</b></summary>

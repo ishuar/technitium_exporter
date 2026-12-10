@@ -1,0 +1,36 @@
+---
+# A change to the expected metric output changes what users scrape, so it
+# must reach CHANGELOG.md. release-please writes the changelog from the commit
+# messages on main, and a pull request is merged as one commit that carries
+# the pull request title. Only feat, fix, perf and revert commits are listed
+# (release-please-config.json). This check fails a pull request that changes
+# the metric output under a title that the changelog would hide.
+name: Metric changes
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    paths:
+      - internal/collector/testdata/*.prom
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Changelog entry for a metric change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if printf '%s\n' "$TITLE" | grep -Eq '^(feat|fix|perf|revert)(\([^)]+\))?!?: '; then
+            echo "The title puts this change into CHANGELOG.md."
+            exit 0
+          fi
+          echo "::error::This pull request changes the metric output (internal/collector/testdata/*.prom). Give it a feat, fix, perf or revert title, so that the change reaches CHANGELOG.md. Add ! for a breaking change, for example: feat!: rename technitium_x to technitium_y"
+          exit 1

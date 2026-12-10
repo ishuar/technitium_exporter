@@ -20,5 +20,6 @@ web-config.yml
 /test/*
 
 # Local working files
+.claude/settings.local.json
 plan.md
 real_stats.json

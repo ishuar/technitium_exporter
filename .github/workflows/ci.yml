@@ -2,8 +2,8 @@
 name: CI
 on:
   # Runs only when a file changes that a job here reads: the Go source, the
-  # test data, or the build and release configuration. A change to
-  # documentation alone starts no run.
+  # test data, the build and release configuration, or a document that a
+  # check reads. A change to other documentation starts no run.
   pull_request:
     paths: &ci-paths
       - '**.go'
@@ -11,6 +11,12 @@ on:
       - go.mod
       - go.sum
       - Makefile
+      - scripts/**
+      - README.md # the tests compare its metric tables with the exported metrics
+      - AGENTS.md # has a length limit
+      # The tests also compare these with the exported metrics, when present.
+      - dashboards/**
+      - examples/**
       - Dockerfile
       - .dockerignore
       - .goreleaser.yaml
@@ -43,13 +49,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # The steps below are the targets of `make check`, the gate that
+      # contributors run before a commit. The linter and the format check of
+      # that gate run in golangci-lint.yml.
       - name: Check that go.mod and go.sum are tidy
-        run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
+        run: make tidy-check
       - run: go vet ./...
       - name: Run the tests with coverage
-        run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+        run: make test
       # Uses a GitHub OIDC token, so no CODECOV_TOKEN secret is needed. Pull
       # requests from forks get no OIDC token; for them the action uploads
       # without a token, which Codecov accepts for public repositories.
@@ -61,9 +68,14 @@ jobs:
           files: ./coverage.out
           disable_search: true
           fail_ci_if_error: false
-      - run: make build
-      - name: Check that the binary starts
-        run: ./technitium_exporter --version
+      - name: Check the coverage floor of each package
+        run: make cover-check
+      - name: Check that no guard test is missing or skipped
+        run: make guards
+      - name: Check the length of AGENTS.md
+        run: make agents-check
+      - name: Build the binary and check that it starts
+        run: make smoke
 
   # Runs the release build without publishing, so that a broken release
   # configuration or a compile error on Windows or macOS fails here and not
