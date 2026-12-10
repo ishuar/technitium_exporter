@@ -17,6 +17,10 @@ LDFLAGS := -s -w \
 
 .DEFAULT_GOAL := all
 
+# Targets run one after the other, also under `make -j`: cover-check reads the
+# coverage.out that test writes.
+.NOTPARALLEL:
+
 .PHONY: all
 all: check
 

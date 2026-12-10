@@ -47,6 +47,9 @@ linters:
     # Technitium is queried when Prometheus scrapes the exporter, and at no
     # other time. See docs/design.md.
     forbidigo:
+      # Match the function that is called, not the text of the call, so that
+      # a renamed import of "time" is caught too.
+      analyze-types: true
       forbid:
         - pattern: ^time\.(NewTicker|Tick|AfterFunc)$
           msg: the exporter queries Technitium only during a scrape; it has no timers (docs/design.md)

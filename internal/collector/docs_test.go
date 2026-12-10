@@ -14,11 +14,14 @@ import (
 // exporter in a document.
 var metricNamePattern = regexp.MustCompile(`technitium_[a-z0-9_]+`)
 
-// notCollectorMetrics are names that match metricNamePattern and do not come
-// from this package.
-var notCollectorMetrics = map[string]bool{
-	"technitium_exporter":            true, // the name of the binary and the image
-	"technitium_exporter_build_info": true, // registered in main.go by the version collector
+// binaryName matches metricNamePattern and is not a metric: it is the name of
+// the binary and of the image.
+const binaryName = "technitium_exporter"
+
+// metricsFromMain are the metrics that main.go registers. This package does
+// not export them, so they are not in its golden files.
+var metricsFromMain = []string{
+	"technitium_exporter_build_info", // the version collector
 }
 
 // documents are the files that name metrics, relative to this package.
@@ -37,6 +40,9 @@ var documents = []struct {
 // added, renamed or removed fails here until every document follows.
 func TestDocumentedMetricsMatchTheGoldenOutput(t *testing.T) {
 	exported := goldenMetricNames(t)
+	for _, name := range metricsFromMain {
+		exported[name] = true
+	}
 
 	for _, document := range documents {
 		t.Run(filepath.Base(document.path), func(t *testing.T) {
@@ -53,7 +59,7 @@ func TestDocumentedMetricsMatchTheGoldenOutput(t *testing.T) {
 				named[strings.TrimRight(match, "_")] = true
 			}
 			for name := range named {
-				if !exported[name] && !notCollectorMetrics[name] {
+				if !exported[name] && name != binaryName {
 					t.Errorf("%s names %s, which the exporter does not export", document.path, name)
 				}
 			}
