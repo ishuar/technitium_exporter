@@ -261,7 +261,7 @@ make check        # the gate: format, lint, tests, coverage floors, guard tests,
 make test         # tests with the race detector
 make golden       # rewrite the expected metric output after an intended change
 make help         # all targets
-lefthook install  # once per clone: run the gate before every commit
+lefthook install  # once per clone: run the gate before a commit that changes Go code
 ```
 
 The code is two packages: `internal/technitium` talks to the API, and

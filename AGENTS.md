@@ -16,7 +16,7 @@ on, are in [docs/design.md](docs/design.md).
 | `make test` | Tests with the race detector |
 | `make fmt` | Format the code |
 | `make golden` | Rewrite the expected metric output after an intended change |
-| `lefthook install` | Once per clone: runs `make check` before every commit |
+| `lefthook install` | Once per clone: runs `make check` before a commit that changes Go code or the gate |
 
 Before you say that a change is done, run `make check` and quote its last
 line. If it fails, say so and show the failing output.
@@ -49,7 +49,7 @@ that change in the current task; never change one to make a check pass.
 `release-please-config.json`, `.release-please-manifest.json`.
 
 Claude Code asks the maintainer before it edits them
-(`.claude/settings.json`), and `.github/CODEOWNERS` lists them.
+(`.claude/settings.json`).
 
 ## Git
 

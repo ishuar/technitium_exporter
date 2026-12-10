@@ -1,9 +1,21 @@
 # Git hooks, run by lefthook (https://lefthook.dev).
 # Install them once per clone:  lefthook install
 #
-# A commit is refused while the gate is red. CI runs the same checks, so a
-# commit made with --no-verify fails there.
+# The gate runs only when a staged file can change its result: Go code, the
+# modules, test data, or the gate itself. A commit of other files, such as
+# documentation, skips it. Such a commit is refused while the gate is red.
+#
+# CI runs the same checks on every pull request, so a commit that skipped the
+# gate, or was made with --no-verify, fails there.
 pre-commit:
   commands:
     check:
+      glob:
+        - "*.go"
+        - "go.mod"
+        - "go.sum"
+        - "**/testdata/**"
+        - ".golangci.yml"
+        - "Makefile"
+        - "scripts/**"
       run: make check
