@@ -1,0 +1,10 @@
+{
+	"response": {
+		"dnsServerEnableCheckForUpdate": true,
+		"updateAvailable": false,
+		"updateVersion": "15.6.2",
+		"currentVersion": "15.6.2"
+	},
+	"server": "ffd810af9e71",
+	"status": "ok"
+}

@@ -31,6 +31,18 @@ technitium_client_rate_limited{client_ip="192.168.1.20",client_name=""} 1
 # HELP technitium_clients_last_hour Number of distinct clients in the last hour (rolling window). Technitium field 'totalClients'.
 # TYPE technitium_clients_last_hour gauge
 technitium_clients_last_hour 16
+# HELP technitium_dns_server_info Version of the Technitium DNS Server. Always 1.
+# TYPE technitium_dns_server_info gauge
+technitium_dns_server_info{version="15.6.2"} 1
+# HELP technitium_dns_server_update_available Whether the last successful update check found a newer version of Technitium (1) or not (0). Without one, latest_version equals current_version.
+# TYPE technitium_dns_server_update_available gauge
+technitium_dns_server_update_available{current_version="15.6.2",latest_version="15.7"} 1
+# HELP technitium_dns_server_update_check_last_timestamp_seconds Time of the last successful update check, as Unix time on the exporter's clock.
+# TYPE technitium_dns_server_update_check_last_timestamp_seconds gauge
+technitium_dns_server_update_check_last_timestamp_seconds 1.7966448e+09
+# HELP technitium_dns_server_update_check_success Whether the last update check succeeded (1) or not (0). It is 0 until the first check.
+# TYPE technitium_dns_server_update_check_success gauge
+technitium_dns_server_update_check_success 1
 # HELP technitium_domain_blocked_queries_last_hour Blocked queries per domain in the last hour (rolling window), for the most blocked domains only.
 # TYPE technitium_domain_blocked_queries_last_hour gauge
 technitium_domain_blocked_queries_last_hour{domain="ads.example"} 9

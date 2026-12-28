@@ -46,3 +46,13 @@ type TopDomain struct {
 	Name string  `json:"name"`
 	Hits float64 `json:"hits"`
 }
+
+// UpdateCheck is the answer of a completed "Check For Update" call.
+type UpdateCheck struct {
+	UpdateAvailable bool
+	// CurrentVersion is the version the server runs.
+	CurrentVersion string
+	// UpdateVersion is the newest released version. It equals CurrentVersion
+	// when the server is up to date.
+	UpdateVersion string
+}

@@ -175,19 +175,98 @@ func (c *Client) topDomains(ctx context.Context, statsType string, limit int, ou
 	return c.call(ctx, "/api/dashboard/stats/getTop", params, out)
 }
 
+// ServerVersion returns the version of the DNS server, for example "15.6.2".
+// It is empty when Technitium did not report one.
+//
+// The session details are the only answer that holds the version without a
+// permission beyond a valid token. Unlike the other calls, their fields are
+// not inside a "response" object, and they repeat the API token; only the
+// version is read.
+func (c *Client) ServerVersion(ctx context.Context) (string, error) {
+	const path = "/api/user/session/get"
+	got, err := c.post(ctx, path, nil)
+	if err != nil {
+		return "", err
+	}
+	if len(got.Info) == 0 {
+		return "", nil
+	}
+	var info struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(got.Info, &info); err != nil {
+		return "", fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
+	}
+	return info.Version, nil
+}
+
+// CheckForUpdate asks Technitium whether a newer version exists. Technitium
+// then requests its update server on the internet, so this is not a call to
+// make on every scrape.
+//
+// Technitium answers "ok" without the versions when update checks are turned
+// off in its settings, and when its own request failed. Both are errors here.
+func (c *Client) CheckForUpdate(ctx context.Context) (*UpdateCheck, error) {
+	var out struct {
+		Enabled         *bool  `json:"dnsServerEnableCheckForUpdate"`
+		UpdateAvailable bool   `json:"updateAvailable"`
+		CurrentVersion  string `json:"currentVersion"`
+		UpdateVersion   string `json:"updateVersion"`
+	}
+	if err := c.call(ctx, "/api/user/checkForUpdate", nil, &out); err != nil {
+		return nil, err
+	}
+	if out.Enabled != nil && !*out.Enabled {
+		return nil, errors.New("technitium: update checks are turned off in the server settings")
+	}
+	if out.CurrentVersion == "" || out.UpdateVersion == "" {
+		return nil, errors.New("technitium: the server could not complete its update check")
+	}
+	return &UpdateCheck{
+		UpdateAvailable: out.UpdateAvailable,
+		CurrentVersion:  out.CurrentVersion,
+		UpdateVersion:   out.UpdateVersion,
+	}, nil
+}
+
+// answer is the part of an API answer that the client reads.
+type answer struct {
+	Status       string          `json:"status"`
+	ErrorMessage string          `json:"errorMessage"`
+	Response     json.RawMessage `json:"response"`
+	// Info is part of the session details. It is beside the response object,
+	// not inside it.
+	Info json.RawMessage `json:"info"`
+}
+
 // call sends one API request and decodes the "response" object into out.
+func (c *Client) call(ctx context.Context, path string, params url.Values, out any) error {
+	got, err := c.post(ctx, path, params)
+	if err != nil {
+		return err
+	}
+	if len(got.Response) == 0 {
+		return fmt.Errorf("technitium: response of %s has no response object", path)
+	}
+	if err := json.Unmarshal(got.Response, out); err != nil {
+		return fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
+	}
+	return nil
+}
+
+// post sends one API request and returns the answer if its status is "ok".
 //
 // The token travels in the Authorization header, which Technitium 15 and
 // later require, and as a form field, which older versions read. It is never
 // part of the URL, so it cannot end up in an access log or in an error.
-func (c *Client) call(ctx context.Context, path string, params url.Values, out any) error {
+func (c *Client) post(ctx context.Context, path string, params url.Values) (*answer, error) {
 	form := url.Values{}
 	maps.Copy(form, params)
 	form.Set("token", c.token)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, strings.NewReader(form.Encode()))
 	if err != nil {
-		return fmt.Errorf("technitium: building request for %s: %w", path, err)
+		return nil, fmt.Errorf("technitium: building request for %s: %w", path, err)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -199,51 +278,40 @@ func (c *Client) call(ctx context.Context, path string, params url.Values, out a
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return fmt.Errorf("technitium: %s: %w", path, ctxErr)
+			return nil, fmt.Errorf("technitium: %s: %w", path, ctxErr)
 		}
 		// Transport errors can quote server-controlled text, such as a
 		// malformed Location header; remove the token in case it is echoed.
-		return fmt.Errorf("technitium: %s", c.redact(err.Error()))
+		return nil, fmt.Errorf("technitium: %s", c.redact(err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("technitium: %s returned HTTP status %d", path, resp.StatusCode)
+		return nil, fmt.Errorf("technitium: %s returned HTTP status %d", path, resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		return fmt.Errorf("technitium: reading response of %s: %w", path, err)
+		return nil, fmt.Errorf("technitium: reading response of %s: %w", path, err)
 	}
 	if len(body) > maxResponseBytes {
-		return fmt.Errorf("technitium: response of %s is larger than %d bytes", path, maxResponseBytes)
+		return nil, fmt.Errorf("technitium: response of %s is larger than %d bytes", path, maxResponseBytes)
 	}
 
-	var envelope struct {
-		Status       string          `json:"status"`
-		ErrorMessage string          `json:"errorMessage"`
-		Response     json.RawMessage `json:"response"`
-	}
-	if err := json.Unmarshal(body, &envelope); err != nil {
-		return fmt.Errorf("technitium: response of %s is not valid JSON: %w", path, err)
+	var got answer
+	if err := json.Unmarshal(body, &got); err != nil {
+		return nil, fmt.Errorf("technitium: response of %s is not valid JSON: %w", path, err)
 	}
 
-	switch envelope.Status {
+	switch got.Status {
 	case "ok":
+		return &got, nil
 	case "invalid-token":
-		return ErrInvalidToken
+		return nil, ErrInvalidToken
 	default:
 		// The message is server-controlled; remove the token in case it is echoed.
-		return &APIError{Status: envelope.Status, Message: c.redact(envelope.ErrorMessage)}
+		return nil, &APIError{Status: got.Status, Message: c.redact(got.ErrorMessage)}
 	}
-
-	if len(envelope.Response) == 0 {
-		return fmt.Errorf("technitium: response of %s has no response object", path)
-	}
-	if err := json.Unmarshal(envelope.Response, out); err != nil {
-		return fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
-	}
-	return nil
 }
 
 // redact removes the token from server-controlled text: as written, and as

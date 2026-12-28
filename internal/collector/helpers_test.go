@@ -117,6 +117,18 @@ type fakeAPI struct {
 	domainsErr error
 	blocked    []technitium.TopDomain
 	blockedErr error
+
+	version    string
+	versionErr error
+	// versionRequests counts the server version requests.
+	versionRequests int
+
+	updateCheck    *technitium.UpdateCheck
+	updateCheckErr error
+	// updateCheckRequests counts the update checks.
+	updateCheckRequests int
+	// onUpdateCheck runs with the context of every update check.
+	onUpdateCheck func(context.Context)
 }
 
 func (f *fakeAPI) Stats(context.Context) (*technitium.DashboardStats, error) {
@@ -146,6 +158,19 @@ func (f *fakeAPI) TopBlockedDomains(context.Context, int) ([]technitium.TopDomai
 	return f.blocked, f.blockedErr
 }
 
+func (f *fakeAPI) ServerVersion(context.Context) (string, error) {
+	f.versionRequests++
+	return f.version, f.versionErr
+}
+
+func (f *fakeAPI) CheckForUpdate(ctx context.Context) (*technitium.UpdateCheck, error) {
+	f.updateCheckRequests++
+	if f.onUpdateCheck != nil {
+		f.onUpdateCheck(ctx)
+	}
+	return f.updateCheck, f.updateCheckErr
+}
+
 // newTestCollector returns a collector on a fake clock.
 func newTestCollector(api API, opts Options) (*Collector, *fakeClock) {
 	if opts.Timeout == 0 {
@@ -156,6 +181,9 @@ func newTestCollector(api API, opts Options) (*Collector, *fakeClock) {
 	}
 	if opts.TopDomainsLimit == 0 {
 		opts.TopDomainsLimit = 20
+	}
+	if opts.UpdateCheckInterval == 0 {
+		opts.UpdateCheckInterval = time.Hour
 	}
 	clock := &fakeClock{t: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)}
 	c := New(api, promslog.NewNopLogger(), opts)

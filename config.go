@@ -33,6 +33,9 @@ type config struct {
 	clientsLimit    *int
 	topDomains      *bool
 	topDomainsLimit *int
+
+	updateCheck         *bool
+	updateCheckInterval *time.Duration
 }
 
 func registerFlags(app *kingpin.Application) *config {
@@ -59,6 +62,13 @@ func registerFlags(app *kingpin.Application) *config {
 		topDomainsLimit: app.Flag("collector.top-domains.limit",
 			"Number of domains exported per list.").
 			Envar("TECHNITIUM_COLLECTOR_TOP_DOMAINS_LIMIT").Default("20").Int(),
+
+		updateCheck: app.Flag("collector.update-check",
+			"Export whether a newer Technitium version exists. Technitium requests its update server on the internet for every check.").
+			Envar("TECHNITIUM_COLLECTOR_UPDATE_CHECK").Bool(),
+		updateCheckInterval: app.Flag("collector.update-check.interval",
+			"Time an update check result is kept. The first scrape after it asks Technitium again.").
+			Envar("TECHNITIUM_COLLECTOR_UPDATE_CHECK_INTERVAL").Default("1h").Duration(),
 	}
 }
 
@@ -72,6 +82,9 @@ func (c *config) validate() error {
 	if *c.topDomainsLimit < 1 || *c.topDomainsLimit > maxTopLimit {
 		return fmt.Errorf("--collector.top-domains.limit must be between 1 and %d", maxTopLimit)
 	}
+	if *c.updateCheckInterval <= 0 {
+		return errors.New("--collector.update-check.interval must be greater than 0")
+	}
 	return nil
 }
 
@@ -82,6 +95,9 @@ func (c *config) collectorOptions() collector.Options {
 		ClientsLimit:    *c.clientsLimit,
 		TopDomains:      *c.topDomains,
 		TopDomainsLimit: *c.topDomainsLimit,
+
+		UpdateCheck:         *c.updateCheck,
+		UpdateCheckInterval: *c.updateCheckInterval,
 	}
 }
 

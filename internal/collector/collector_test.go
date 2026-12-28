@@ -271,6 +271,16 @@ func TestOptionalCollectorsAreOffByDefault(t *testing.T) {
 	}
 	got.absent(t, `technitium_scrape_collector_success{collector="clients"}`)
 	got.absent(t, `technitium_scrape_collector_success{collector="top_domains"}`)
+
+	// The update check makes Technitium call the internet.
+	for series := range got {
+		if strings.Contains(series, "update") {
+			t.Errorf("%s is exported although the update check is off", series)
+		}
+	}
+	if api.updateCheckRequests != 0 {
+		t.Errorf("update checks = %d although the update check is off", api.updateCheckRequests)
+	}
 }
 
 func TestTopDomains(t *testing.T) {
@@ -321,8 +331,12 @@ func TestMetricsFollowThePrometheusNamingRules(t *testing.T) {
 		lastHour: []technitium.TopClient{{Name: "192.168.1.10", Domain: "laptop.lan", Hits: 5}},
 		domains:  []technitium.TopDomain{{Name: "example.org", Hits: 5}},
 		blocked:  []technitium.TopDomain{{Name: "ads.example", Hits: 2}},
+		version:  "15.6.2",
+		updateCheck: &technitium.UpdateCheck{
+			UpdateAvailable: true, CurrentVersion: "15.6.2", UpdateVersion: "15.7",
+		},
 	}
-	c, _ := newTestCollector(api, Options{Clients: true, TopDomains: true})
+	c, _ := newTestCollector(api, Options{Clients: true, TopDomains: true, UpdateCheck: true})
 
 	problems, err := testutil.CollectAndLint(c)
 	if err != nil {
@@ -340,11 +354,11 @@ func TestDescribeMatchesTheEnabledCollectors(t *testing.T) {
 		c.Describe(ch)
 		return len(ch)
 	}
-	if got := count(Options{}); got != 17 {
-		t.Errorf("default descriptions = %d, want 17", got)
+	if got := count(Options{}); got != 18 {
+		t.Errorf("default descriptions = %d, want 18", got)
 	}
-	if got := count(Options{Clients: true, TopDomains: true}); got != 22 {
-		t.Errorf("descriptions with every collector = %d, want 22", got)
+	if got := count(Options{Clients: true, TopDomains: true, UpdateCheck: true}); got != 26 {
+		t.Errorf("descriptions with every collector = %d, want 26", got)
 	}
 }
 
@@ -372,7 +386,7 @@ func TestConcurrentScrapesCountEachMinuteOnce(t *testing.T) {
 
 func TestGoldenOutput(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
-		api := &fakeAPI{stats: statsOf(chartOf(run(0, 1)...))}
+		api := &fakeAPI{stats: statsOf(chartOf(run(0, 1)...)), version: "15.6.2"}
 		c, _ := newTestCollector(api, Options{})
 		scrape(t, c)
 		api.stats = statsOf(chartOf(answered(at(0), 1), mixedMinute(at(1))))
@@ -394,8 +408,12 @@ func TestGoldenOutput(t *testing.T) {
 			},
 			domains: []technitium.TopDomain{{Name: "example.org", Hits: 42}},
 			blocked: []technitium.TopDomain{{Name: "ads.example", Hits: 9}},
+			version: "15.6.2",
+			updateCheck: &technitium.UpdateCheck{
+				UpdateAvailable: true, CurrentVersion: "15.6.2", UpdateVersion: "15.7",
+			},
 		}
-		c, _ := newTestCollector(api, Options{Clients: true, TopDomains: true})
+		c, _ := newTestCollector(api, Options{Clients: true, TopDomains: true, UpdateCheck: true})
 		scrape(t, c)
 		api.stats = statsOf(chartOf(answered(at(0), 1), mixedMinute(at(1))))
 		goldenScrape(t, c, "all_collectors.prom")
@@ -403,7 +421,7 @@ func TestGoldenOutput(t *testing.T) {
 
 	t.Run("technitium down", func(t *testing.T) {
 		api := &fakeAPI{statsErr: errUnavailable}
-		c, _ := newTestCollector(api, Options{Clients: true, TopDomains: true})
+		c, _ := newTestCollector(api, Options{Clients: true, TopDomains: true, UpdateCheck: true})
 		goldenScrape(t, c, "down.prom")
 	})
 }

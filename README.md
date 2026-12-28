@@ -70,8 +70,8 @@ About 5 minutes.
 
 ## API token
 
-The exporter only reads the dashboard statistics. Give it a token that can do
-nothing else:
+The exporter reads the dashboard statistics and the server version. Give it a
+token that can do nothing else:
 
 1. In the Technitium web console, open **Administration → Groups** and add a
    group, for example `monitoring`.
@@ -101,6 +101,8 @@ Every flag in this table can also be set with the environment variable shown.
 | `--collector.clients.limit` | `TECHNITIUM_COLLECTOR_CLIENTS_LIMIT` | `100` | Top clients counted per minute |
 | `--collector.top-domains` | `TECHNITIUM_COLLECTOR_TOP_DOMAINS` | off | Export per-domain metrics |
 | `--collector.top-domains.limit` | `TECHNITIUM_COLLECTOR_TOP_DOMAINS_LIMIT` | `20` | Domains exported per list |
+| `--collector.update-check` | `TECHNITIUM_COLLECTOR_UPDATE_CHECK` | off | Export whether a newer Technitium version exists |
+| `--collector.update-check.interval` | `TECHNITIUM_COLLECTOR_UPDATE_CHECK_INTERVAL` | `1h` | Time an update check result is kept |
 | `--web.listen-address` | | `:10064` | Address to listen on |
 | `--web.config.file` | | | TLS and basic-auth configuration, see the [exporter toolkit](https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md) |
 
@@ -134,7 +136,8 @@ exporter beside each.
 | `technitium_allowed_zones`, `technitium_blocked_zones` | gauge | Manually allowed and blocked zones |
 | `technitium_allow_list_zones`, `technitium_block_list_zones` | gauge | Zones loaded from allow lists and block lists |
 | `technitium_clients_last_hour` | gauge | Distinct clients in the last hour |
-| `technitium_exporter_build_info` | gauge | Version of the exporter |
+| `technitium_dns_server_info{version}` | gauge | Always 1; carries the version of Technitium. Left out if Technitium does not report it |
+| `technitium_exporter_build_info{version,revision,branch,goversion,...}` | gauge | Always 1; carries the version of the exporter |
 
 > [!IMPORTANT]
 > Three things follow from how Technitium counts, and are easy to get wrong:
@@ -188,6 +191,28 @@ queries-per-minute limits. The exporter only passes that on.
 
 They are rolling one-hour counts, so they are gauges: do not use `rate()` on
 them.
+
+### Optional: update check (`--collector.update-check`)
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `technitium_dns_server_update_available{current_version,latest_version}` | gauge | 1 if the last successful check found a newer version. Without one, `latest_version` equals `current_version` |
+| `technitium_dns_server_update_check_success` | gauge | 1 if the last check succeeded. 0 until the first check |
+| `technitium_dns_server_update_check_last_timestamp_seconds` | gauge | Time of the last successful check |
+
+> [!NOTE]
+> For every check, Technitium requests its update server on the internet.
+> This is why the collector is off by default.
+
+- **A check runs during a scrape, not on a timer.** The result is kept for
+  `--collector.update-check.interval`. The first scrape after that asks
+  Technitium again, and waits at most 5 seconds for the answer.
+- **A failed check keeps the last result.**
+  `technitium_dns_server_update_check_success` becomes 0, and the next check
+  follows after the interval. The check also fails when update checks are
+  turned off in Technitium's settings.
+- **The versions are as old as the last check.** After an upgrade of
+  Technitium, the metric shows the old `current_version` until the next check.
 
 ## How counting works
 
@@ -247,6 +272,15 @@ increase(technitium_queries_total[1h])
 # Ten busiest clients of the last hour (needs --collector.clients)
 topk(10, increase(technitium_client_queries_total[1h]))
   * on(client_ip) group_left(client_name) technitium_client_info
+
+# Version of the exporter, in the label "version"
+technitium_exporter_build_info
+
+# Version of Technitium, in the label "version"
+technitium_dns_server_info
+
+# Servers with a newer version available (needs --collector.update-check)
+technitium_dns_server_update_available == 1
 ```
 
 > [!NOTE]
