@@ -1,5 +1,7 @@
 package technitium
 
+import "time"
+
 // DashboardStats is the part of the "Get Stats" response the exporter uses.
 type DashboardStats struct {
 	Summary   Summary
@@ -45,6 +47,16 @@ type TopClient struct {
 type TopDomain struct {
 	Name string  `json:"name"`
 	Hits float64 `json:"hits"`
+}
+
+// ServerInfo is what the session details tell about the DNS server.
+type ServerInfo struct {
+	// Version is the version the server runs, for example "15.6.2". It is
+	// empty when Technitium did not report one.
+	Version string
+	// StartTime is when the server started. It is the zero time when
+	// Technitium did not report one.
+	StartTime time.Time
 }
 
 // UpdateCheck is the answer of a completed "Check For Update" call.

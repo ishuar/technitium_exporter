@@ -40,7 +40,7 @@ func (f *fakeTechnitium) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/dashboard/stats/get":
 	case "/api/user/session/get":
 		// The session details repeat the token, as Technitium does.
-		_, _ = fmt.Fprintf(w, `{"username":"exporter","token":%q,"info":{"version":"15.6.2"},"status":"ok"}`, endToEndToken)
+		_, _ = fmt.Fprintf(w, `{"username":"exporter","token":%q,"info":{"version":"15.6.2","uptimestamp":"2026-12-10T01:11:37.5042141Z"},"status":"ok"}`, endToEndToken)
 		return
 	case "/api/user/checkForUpdate":
 		f.updateChecks++
@@ -130,6 +130,7 @@ func TestEndToEnd(t *testing.T) {
 	wantLine(t, body, "technitium_zones 19")
 	wantLine(t, body, "technitium_queries_total 0")
 	wantLine(t, body, `technitium_dns_server_info{version="15.6.2"} 1`)
+	wantLine(t, body, "technitium_dns_server_start_time_seconds 1.796865097e+09")
 	if !strings.Contains(body, "technitium_exporter_build_info{") {
 		t.Error("metrics page has no technitium_exporter_build_info")
 	}

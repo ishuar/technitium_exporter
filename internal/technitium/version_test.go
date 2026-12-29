@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The fixture was recorded from Technitium 15.6.2 with an API token; the
@@ -24,12 +25,16 @@ func TestServerVersionReadsTheSessionDetails(t *testing.T) {
 		_, _ = w.Write(fixture)
 	})
 
-	version, err := client.ServerVersion(context.Background())
+	info, err := client.ServerInfo(context.Background())
 	if err != nil {
-		t.Fatalf("ServerVersion: %v", err)
+		t.Fatalf("ServerInfo: %v", err)
 	}
-	if version != "15.6.2" {
-		t.Errorf("version = %q, want 15.6.2", version)
+	if info.Version != "15.6.2" {
+		t.Errorf("version = %q, want 15.6.2", info.Version)
+	}
+	// The fixture holds "uptimestamp": "2026-12-10T01:11:37.5042141Z".
+	if want := time.Date(2026, 12, 10, 1, 11, 37, 504214100, time.UTC); !info.StartTime.Equal(want) {
+		t.Errorf("start time = %v, want %v", info.StartTime, want)
 	}
 	if got.Method != http.MethodPost || got.URL.Path != "/api/user/session/get" {
 		t.Errorf("request = %s %s", got.Method, got.URL.Path)
@@ -49,14 +54,29 @@ func TestServerVersionIsEmptyWhenTechnitiumDoesNotReportIt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newTestClient(t, respond(http.StatusOK, body))
-			version, err := client.ServerVersion(context.Background())
+			info, err := client.ServerInfo(context.Background())
 			if err != nil {
-				t.Fatalf("ServerVersion: %v", err)
+				t.Fatalf("ServerInfo: %v", err)
 			}
-			if version != "" {
-				t.Errorf("version = %q, want it empty", version)
+			if info.Version != "" {
+				t.Errorf("version = %q, want it empty", info.Version)
 			}
 		})
+	}
+}
+
+func TestServerInfoHasNoStartTimeWhenTechnitiumDoesNotReportIt(t *testing.T) {
+	client := newTestClient(t, respond(http.StatusOK, `{"status":"ok","info":{"version":"15.6.2"}}`))
+
+	info, err := client.ServerInfo(context.Background())
+	if err != nil {
+		t.Fatalf("ServerInfo: %v", err)
+	}
+	if info.Version != "15.6.2" {
+		t.Errorf("version = %q, want 15.6.2", info.Version)
+	}
+	if !info.StartTime.IsZero() {
+		t.Errorf("start time = %v, want the zero time", info.StartTime)
 	}
 }
 
@@ -66,12 +86,13 @@ func TestServerVersionFailures(t *testing.T) {
 		"invalid token":         `{"status":"invalid-token"}`,
 		"info is not an object": `{"status":"ok","token":"` + testToken + `","info":"` + testToken + `"}`,
 		"version is not text":   `{"status":"ok","token":"` + testToken + `","info":{"version":15}}`,
+		"start is not a time":   `{"status":"ok","token":"` + testToken + `","info":{"uptimestamp":"` + testToken + `"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newTestClient(t, respond(http.StatusOK, body))
-			version, err := client.ServerVersion(context.Background())
+			info, err := client.ServerInfo(context.Background())
 			if err == nil {
-				t.Fatalf("ServerVersion returned %q, want an error", version)
+				t.Fatalf("ServerInfo returned %+v, want an error", info)
 			}
 			if strings.Contains(err.Error(), testToken) {
 				t.Errorf("error contains the token: %v", err)

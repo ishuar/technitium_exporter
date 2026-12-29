@@ -175,29 +175,37 @@ func (c *Client) topDomains(ctx context.Context, statsType string, limit int, ou
 	return c.call(ctx, "/api/dashboard/stats/getTop", params, out)
 }
 
-// ServerVersion returns the version of the DNS server, for example "15.6.2".
-// It is empty when Technitium did not report one.
+// ServerInfo returns what the session details tell about the DNS server. A
+// value Technitium did not report is left empty.
 //
 // The session details are the only answer that holds the version without a
 // permission beyond a valid token. Unlike the other calls, their fields are
 // not inside a "response" object, and they repeat the API token; only the
-// version is read.
-func (c *Client) ServerVersion(ctx context.Context) (string, error) {
+// fields of ServerInfo are read.
+func (c *Client) ServerInfo(ctx context.Context) (ServerInfo, error) {
 	const path = "/api/user/session/get"
 	got, err := c.post(ctx, path, nil)
 	if err != nil {
-		return "", err
+		return ServerInfo{}, err
 	}
 	if len(got.Info) == 0 {
-		return "", nil
+		return ServerInfo{}, nil
 	}
 	var info struct {
 		Version string `json:"version"`
+		// Started is nil when Technitium did not report it.
+		Started *time.Time `json:"uptimestamp"`
 	}
 	if err := json.Unmarshal(got.Info, &info); err != nil {
-		return "", fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
+		// The error quotes a time it cannot parse, and the session details
+		// repeat the token; remove the token in case it is echoed there.
+		return ServerInfo{}, fmt.Errorf("technitium: unexpected response format of %s: %s", path, c.redact(err.Error()))
 	}
-	return info.Version, nil
+	server := ServerInfo{Version: info.Version}
+	if info.Started != nil {
+		server.StartTime = *info.Started
+	}
+	return server, nil
 }
 
 // CheckForUpdate asks Technitium whether a newer version exists. Technitium

@@ -119,6 +119,7 @@ type fakeAPI struct {
 	blockedErr error
 
 	version    string
+	startTime  time.Time
 	versionErr error
 	// versionRequests counts the server version requests.
 	versionRequests int
@@ -165,12 +166,12 @@ func (f *fakeAPI) TopBlockedDomains(context.Context, int) ([]technitium.TopDomai
 	return f.blocked, f.blockedErr
 }
 
-func (f *fakeAPI) ServerVersion(ctx context.Context) (string, error) {
+func (f *fakeAPI) ServerInfo(ctx context.Context) (technitium.ServerInfo, error) {
 	f.versionRequests++
 	if f.onVersion != nil {
 		f.onVersion(ctx)
 	}
-	return f.version, f.versionErr
+	return technitium.ServerInfo{Version: f.version, StartTime: f.startTime}, f.versionErr
 }
 
 func (f *fakeAPI) CheckForUpdate(ctx context.Context) (*technitium.UpdateCheck, error) {

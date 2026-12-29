@@ -34,6 +34,52 @@ func TestServerInfo(t *testing.T) {
 	got.absent(t, `technitium_dns_server_info{version="15.6.2"}`)
 }
 
+const serverStartTime = "technitium_dns_server_start_time_seconds"
+
+func TestServerStartTime(t *testing.T) {
+	started := time.Date(2026, 12, 7, 9, 30, 0, 0, time.UTC)
+	api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), version: "15.6.2", startTime: started}
+	c, _ := newTestCollector(api, Options{})
+
+	got := scrape(t, c)
+	got.want(t, serverStartTime, float64(started.Unix()))
+
+	// A restart of Technitium shows as a new value.
+	restarted := started.Add(3 * time.Hour)
+	api.startTime = restarted
+	got = scrape(t, c)
+	got.want(t, serverStartTime, float64(restarted.Unix()))
+}
+
+// The version and the start time do not depend on each other: Technitium
+// may report one without the other.
+func TestServerVersionAndStartTimeAreSentIndependently(t *testing.T) {
+	started := time.Date(2026, 12, 7, 9, 30, 0, 0, time.UTC)
+
+	t.Run("version without a start time", func(t *testing.T) {
+		api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), version: "15.6.2"}
+		c, _ := newTestCollector(api, Options{})
+
+		got := scrape(t, c)
+
+		got.want(t, `technitium_dns_server_info{version="15.6.2"}`, 1)
+		got.absent(t, serverStartTime)
+	})
+	t.Run("start time without a version", func(t *testing.T) {
+		api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), startTime: started}
+		c, _ := newTestCollector(api, Options{})
+
+		got := scrape(t, c)
+
+		got.want(t, serverStartTime, float64(started.Unix()))
+		for series := range got {
+			if strings.HasPrefix(series, "technitium_dns_server_info") {
+				t.Errorf("%s is exported although the version is unknown", series)
+			}
+		}
+	})
+}
+
 func TestScrapeDoesNotDependOnTheServerVersion(t *testing.T) {
 	tests := map[string]*fakeAPI{
 		"request fails":        {versionErr: errUnavailable},
