@@ -81,6 +81,19 @@ token that can do nothing else:
    make it a member of that group only.
 4. Open **Administration → Sessions**, choose **Create Token**, and select
    that user.
+5. Open **Administration → Permissions** again and remove the `Everyone` group
+   from every section except **Dashboard**. Read the note below first.
+
+> [!IMPORTANT]
+> Step 5 is what limits the token. Every Technitium user also belongs to the
+> built-in `Everyone` group, whatever groups you select in step 3. On a default
+> installation that group has **View** permission on `Zones`, `Cache`,
+> `Allowed`, `Blocked`, `Apps`, `DnsClient`, `DhcpServer` and `Logs`. Without
+> step 5 the token can read all of them.
+>
+> Step 5 changes the server for all users: every other user loses **View** on
+> those sections too, unless another group of that user grants it. The
+> exporter works with or without step 5.
 
 > [!NOTE]
 > The token is sent in the `Authorization` header and as a form field, never in
