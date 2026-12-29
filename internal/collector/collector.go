@@ -20,6 +20,11 @@ import (
 
 const namespace = "technitium"
 
+// serverVersionTimeout is the longest time the server version request may
+// add to a scrape. It is short: the version is extra information, and
+// Technitium answers without asking another server.
+const serverVersionTimeout = 2 * time.Second
+
 // API is the part of the Technitium client the collector needs.
 type API interface {
 	Stats(ctx context.Context) (*technitium.DashboardStats, error)
@@ -244,7 +249,6 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	} else {
 		up = true
 		c.sendSummary(ch, stats.Summary)
-		c.sendServerInfo(ctx, ch)
 
 		minutes, err = finalisedMinutes(stats.MainChart)
 		if err != nil {
@@ -268,6 +272,11 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	}
 	if c.opts.TopDomains {
 		sendSuccess(ch, "top_domains", up && c.collectTopDomains(ctx, ch))
+	}
+	if up {
+		// After the statistics requests, so that a slow answer cannot take
+		// time from them.
+		c.sendServerInfo(ctx, ch)
 	}
 	if c.opts.UpdateCheck {
 		// Last, so that a slow check cannot take time from the requests above.
@@ -304,6 +313,8 @@ func (c *Collector) sendSummary(ch chan<- prometheus.Metric, summary technitium.
 // depend on it: when Technitium does not tell its version, the metric is
 // left out.
 func (c *Collector) sendServerInfo(ctx context.Context, ch chan<- prometheus.Metric) {
+	ctx, cancel := context.WithTimeout(ctx, serverVersionTimeout)
+	defer cancel()
 	version, err := c.api.ServerVersion(ctx)
 	if err != nil {
 		c.logger.Debug("Server version request failed", "err", err)

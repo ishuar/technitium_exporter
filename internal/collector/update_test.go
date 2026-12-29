@@ -70,6 +70,48 @@ func TestServerVersionIsNotRequestedWhileTechnitiumIsDown(t *testing.T) {
 	}
 }
 
+// hang answers a request only when its time is over, as a server that does
+// not respond.
+func hang(ctx context.Context) { <-ctx.Done() }
+
+// The version is extra information. A Technitium that does not answer the
+// version request must not cost the other requests of the scrape their time.
+func TestHangingServerVersionRequestDoesNotFailTheOtherRequests(t *testing.T) {
+	api := &fakeAPI{
+		stats:     statsOf(chartOf(run(0, 5)...)),
+		domains:   []technitium.TopDomain{{Name: "example.com", Hits: 3}},
+		onVersion: hang,
+	}
+	c, _ := newTestCollector(api, Options{TopDomains: true, Timeout: 50 * time.Millisecond})
+
+	got := scrape(t, c)
+
+	got.want(t, "technitium_up", 1)
+	got.want(t, `technitium_scrape_collector_success{collector="top_domains"}`, 1)
+	got.want(t, `technitium_domain_queries_last_hour{domain="example.com"}`, 3)
+}
+
+// The version request runs inside a scrape, before the update check, so it
+// must not be able to use the scrape's whole time.
+func TestServerVersionRequestHasItsOwnTimeLimit(t *testing.T) {
+	api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), version: "15.6.2"}
+	var left time.Duration
+	api.onVersion = func(ctx context.Context) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Error("the server version request has no deadline")
+		}
+		left = time.Until(deadline)
+	}
+	c, _ := newTestCollector(api, Options{Timeout: time.Minute})
+
+	scrape(t, c)
+
+	if left <= 0 || left > serverVersionTimeout {
+		t.Errorf("time left for the server version request = %v, want at most %v", left, serverVersionTimeout)
+	}
+}
+
 // A check makes Technitium call the internet, so scrapes share one result
 // until the interval has passed.
 func TestUpdateCheckIsKeptForTheInterval(t *testing.T) {
@@ -192,4 +234,27 @@ func TestUpdateCheckHasItsOwnTimeLimit(t *testing.T) {
 	if left <= 0 || left > updateCheckTimeout {
 		t.Errorf("time left for the update check = %v, want at most %v", left, updateCheckTimeout)
 	}
+}
+
+// A scrape that ran out of time cannot ask Technitium. That is not a failed
+// check, so the next scrape makes it instead of waiting for the interval.
+func TestScrapeThatRanOutOfTimeDoesNotUseUpTheUpdateCheck(t *testing.T) {
+	api := &fakeAPI{
+		stats:       statsOf(chartOf(run(0, 5)...)),
+		updateCheck: newerVersion(),
+		onVersion:   hang,
+	}
+	c, clock := newTestCollector(api, Options{UpdateCheck: true, Timeout: 50 * time.Millisecond})
+
+	scrape(t, c)
+	if api.updateCheckRequests != 0 {
+		t.Fatalf("update checks = %d, want 0 after the scrape ran out of time", api.updateCheckRequests)
+	}
+
+	clock.advance(15 * time.Second)
+	api.onVersion = nil
+	got := scrape(t, c)
+
+	got.want(t, updateSuccess, 1)
+	got.want(t, updateAvailable, 1)
 }

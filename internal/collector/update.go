@@ -39,9 +39,10 @@ func (u *updateCheck) due(now time.Time, interval time.Duration) bool {
 // update metrics. A failed check keeps the result of the last successful one.
 func (c *Collector) collectUpdateCheck(ctx context.Context, ch chan<- prometheus.Metric, up bool) {
 	// While Technitium is down the check is not tried, so the first scrape
-	// after the outage makes it.
+	// after the outage makes it. The same holds for a scrape that has run out
+	// of time: it cannot ask Technitium, so it must not count as a check.
 	now := c.now()
-	if up && c.update.due(now, c.opts.UpdateCheckInterval) {
+	if up && ctx.Err() == nil && c.update.due(now, c.opts.UpdateCheckInterval) {
 		c.update.attempted = now
 		result, err := c.checkForUpdate(ctx)
 		c.update.ok = err == nil

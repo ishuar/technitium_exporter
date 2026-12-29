@@ -122,6 +122,8 @@ type fakeAPI struct {
 	versionErr error
 	// versionRequests counts the server version requests.
 	versionRequests int
+	// onVersion runs with the context of every server version request.
+	onVersion func(context.Context)
 
 	updateCheck    *technitium.UpdateCheck
 	updateCheckErr error
@@ -150,7 +152,12 @@ func (f *fakeAPI) TopClientsForMinute(_ context.Context, minuteEnd time.Time, _ 
 	return f.perMinute[minuteEnd], nil
 }
 
-func (f *fakeAPI) TopDomains(context.Context, int) ([]technitium.TopDomain, error) {
+// TopDomains fails, as the real client does, when the scrape has run out of
+// time.
+func (f *fakeAPI) TopDomains(ctx context.Context, _ int) ([]technitium.TopDomain, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return f.domains, f.domainsErr
 }
 
@@ -158,8 +165,11 @@ func (f *fakeAPI) TopBlockedDomains(context.Context, int) ([]technitium.TopDomai
 	return f.blocked, f.blockedErr
 }
 
-func (f *fakeAPI) ServerVersion(context.Context) (string, error) {
+func (f *fakeAPI) ServerVersion(ctx context.Context) (string, error) {
 	f.versionRequests++
+	if f.onVersion != nil {
+		f.onVersion(ctx)
+	}
 	return f.version, f.versionErr
 }
 
