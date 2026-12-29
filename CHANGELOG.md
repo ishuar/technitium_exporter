@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 entries from the commit messages, and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1](https://github.com/ishuar/technitium_exporter/compare/v0.1.0...v0.1.1) (2026-12-29)
+
+
+### ✨ Features
+
+* export the Technitium version and an optional update check ([#16](https://github.com/ishuar/technitium_exporter/issues/16)) ([@ishuar](https://github.com/ishuar)) ([3745a7c](https://github.com/ishuar/technitium_exporter/commit/3745a7c211b31205d463430ada307092c0d0b0a9))
+
+
+### 🐞 Bug Fixes
+
+* **deps:** update busybox docker tag to v1.38.0 ([#24](https://github.com/ishuar/technitium_exporter/issues/24)) ([@renovate](https://github.com/renovate)[bot]) ([26197de](https://github.com/ishuar/technitium_exporter/commit/26197de008f44c9b3d672fa3027ae2a2edd0ca64))
+* **deps:** update go toolchain to v1.27.5 ([#20](https://github.com/ishuar/technitium_exporter/issues/20)) ([@renovate](https://github.com/renovate)[bot]) ([a69501e](https://github.com/ishuar/technitium_exporter/commit/a69501e3058af626181a010d945385ac0dc5adb9))
+* **deps:** update module github.com/prometheus/common to v0.75.0 ([#25](https://github.com/ishuar/technitium_exporter/issues/25)) ([@renovate](https://github.com/renovate)[bot]) ([fc84233](https://github.com/ishuar/technitium_exporter/commit/fc8423364d402aae48a6c7c1c1b4822734c60c65))
+
 ## 0.1.0 (2026-12-08)
 
 
