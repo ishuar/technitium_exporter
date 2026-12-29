@@ -42,7 +42,7 @@ RUN --mount=type=bind,target=. \
 
 # Runtime stage. BusyBox provides wget for container health checks.
 # https://hub.docker.com/_/busybox
-FROM busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+FROM busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 
 # The release workflow adds version, revision and creation time.
 LABEL org.opencontainers.image.title="technitium_exporter" \
