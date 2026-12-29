@@ -3,8 +3,12 @@
   extends: [
     'config:best-practices',
     ':semanticCommits',
-    'schedule:weekly',
   ],
+  // All of Monday. The hosted app runs this repository once a day until the
+  // first Renovate pull request is merged, and that run never fell inside the
+  // four hours of `schedule:weekly` (Monday 00:00 to 03:59).
+  // https://docs.renovatebot.com/mend-hosted/job-scheduling/
+  schedule: ['* * * * 1'],
   timezone: 'Europe/Berlin',
   minimumReleaseAge: '3 days',
   semanticCommitScope: null,
