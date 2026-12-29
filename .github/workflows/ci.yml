@@ -62,7 +62,7 @@ jobs:
       # without a token, which Codecov accepts for public repositories.
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
           files: ./coverage.out
@@ -96,7 +96,7 @@ jobs:
       # Keep the version in step with .github/workflows/publish.yml.
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: v2.20.5
+          version: v2.20.7
           install-only: true
       - run: goreleaser check
       - run: goreleaser release --snapshot --clean
