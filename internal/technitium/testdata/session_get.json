@@ -1,0 +1,75 @@
+{
+	"username": "admin",
+	"tokenName": "verify2",
+	"token": "0000000000000000000000000000000000000000000000000000000000000000",
+	"info": {
+		"version": "15.6.2",
+		"uptimestamp": "2026-12-10T01:11:37.5042141Z",
+		"dnsServerDomain": "ffd810af9e71",
+		"defaultRecordTtl": 3600,
+		"defaultNsRecordTtl": 14400,
+		"defaultSoaRecordTtl": 900,
+		"useSoaSerialDateScheme": false,
+		"dnssecValidation": true,
+		"clusterInitialized": false,
+		"permissions": {
+			"Dashboard": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Zones": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Cache": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Allowed": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Blocked": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Apps": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"DnsClient": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Settings": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"DhcpServer": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Administration": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			},
+			"Logs": {
+				"canView": true,
+				"canModify": true,
+				"canDelete": true
+			}
+		}
+	},
+	"server": "ffd810af9e71",
+	"status": "ok"
+}

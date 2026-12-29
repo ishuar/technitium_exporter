@@ -74,7 +74,8 @@ func newMetricsHandler(b *bootstrap.Bootstrap, cfg *config) (http.Handler, error
 	b.Logger.Info("Collecting from Technitium",
 		"url", *cfg.url,
 		"collector_clients", *cfg.clients,
-		"collector_top_domains", *cfg.topDomains)
+		"collector_top_domains", *cfg.topDomains,
+		"collector_update_check", *cfg.updateCheck)
 
 	return promhttp.HandlerFor(b.Registry, promhttp.HandlerOpts{
 		ErrorLog:            errorLogger{b.Logger},

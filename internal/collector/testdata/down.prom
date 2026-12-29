@@ -1,6 +1,9 @@
 # HELP technitium_blocked_queries_total DNS queries that were blocked, by this server or by its upstream. From Technitium's per-minute 'Blocked'.
 # TYPE technitium_blocked_queries_total counter
 technitium_blocked_queries_total 0
+# HELP technitium_dns_server_update_check_success Whether the last update check succeeded (1) or not (0). It is 0 until the first check.
+# TYPE technitium_dns_server_update_check_success gauge
+technitium_dns_server_update_check_success 0
 # HELP technitium_dropped_queries_total DNS queries that were dropped without a response. From Technitium's per-minute 'Dropped'.
 # TYPE technitium_dropped_queries_total counter
 technitium_dropped_queries_total 0

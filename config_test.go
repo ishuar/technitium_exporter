@@ -110,13 +110,14 @@ func TestDefaultsKeepPersonalDataOff(t *testing.T) {
 		t.Fatalf("defaults are invalid: %v", err)
 	}
 	opts := cfg.collectorOptions()
-	if opts.Clients || opts.TopDomains {
+	if opts.Clients || opts.TopDomains || opts.UpdateCheck {
 		t.Errorf("optional collectors are on by default: %+v", opts)
 	}
 	if *cfg.url != "http://localhost:5380" {
 		t.Errorf("default URL = %q", *cfg.url)
 	}
-	if opts.Timeout != 8*time.Second || opts.ClientsLimit != 100 || opts.TopDomainsLimit != 20 {
+	if opts.Timeout != 8*time.Second || opts.ClientsLimit != 100 || opts.TopDomainsLimit != 20 ||
+		opts.UpdateCheckInterval != time.Hour {
 		t.Errorf("default options = %+v", opts)
 	}
 }
@@ -126,14 +127,16 @@ func TestFlagsReachTheCollector(t *testing.T) {
 		"--technitium.url=https://dns.example.com",
 		"--technitium.timeout=3s",
 		"--collector.clients", "--collector.clients.limit=50",
-		"--collector.top-domains", "--collector.top-domains.limit=10")
+		"--collector.top-domains", "--collector.top-domains.limit=10",
+		"--collector.update-check", "--collector.update-check.interval=6h")
 
 	if err := cfg.validate(); err != nil {
 		t.Fatal(err)
 	}
 	opts := cfg.collectorOptions()
 	if !opts.Clients || !opts.TopDomains || opts.ClientsLimit != 50 ||
-		opts.TopDomainsLimit != 10 || opts.Timeout != 3*time.Second {
+		opts.TopDomainsLimit != 10 || opts.Timeout != 3*time.Second ||
+		!opts.UpdateCheck || opts.UpdateCheckInterval != 6*time.Hour {
 		t.Errorf("options = %+v", opts)
 	}
 	if *cfg.url != "https://dns.example.com" {
@@ -148,6 +151,7 @@ func TestValidateRejectsValuesOutOfRange(t *testing.T) {
 		"--collector.clients.limit=1001",
 		"--collector.top-domains.limit=0",
 		"--collector.top-domains.limit=1001",
+		"--collector.update-check.interval=0s",
 	} {
 		t.Run(arg, func(t *testing.T) {
 			if err := parse(t, arg).validate(); err == nil {

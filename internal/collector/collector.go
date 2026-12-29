@@ -20,6 +20,11 @@ import (
 
 const namespace = "technitium"
 
+// serverVersionTimeout is the longest time the server version request may
+// add to a scrape. It is short: the version is extra information, and
+// Technitium answers without asking another server.
+const serverVersionTimeout = 2 * time.Second
+
 // API is the part of the Technitium client the collector needs.
 type API interface {
 	Stats(ctx context.Context) (*technitium.DashboardStats, error)
@@ -27,6 +32,8 @@ type API interface {
 	TopClientsForMinute(ctx context.Context, minuteEnd time.Time, limit int) ([]technitium.TopClient, error)
 	TopDomains(ctx context.Context, limit int) ([]technitium.TopDomain, error)
 	TopBlockedDomains(ctx context.Context, limit int) ([]technitium.TopDomain, error)
+	ServerVersion(ctx context.Context) (string, error)
+	CheckForUpdate(ctx context.Context) (*technitium.UpdateCheck, error)
 }
 
 // Options configures a Collector.
@@ -45,6 +52,13 @@ type Options struct {
 	TopDomains bool
 	// TopDomainsLimit is the number of domains requested per list.
 	TopDomainsLimit int
+
+	// UpdateCheck enables the update metrics. A check makes Technitium
+	// request its update server on the internet.
+	UpdateCheck bool
+	// UpdateCheckInterval is the time a check result is kept before a scrape
+	// asks Technitium again.
+	UpdateCheckInterval time.Duration
 }
 
 var (
@@ -119,6 +133,11 @@ var (
 		"Number of distinct clients in the last hour (rolling window). Technitium field 'totalClients'.",
 		nil, nil)
 
+	serverInfoDesc = prometheus.NewDesc(
+		namespace+"_dns_server_info",
+		"Version of the Technitium DNS Server. Always 1.",
+		[]string{"version"}, nil)
+
 	clientQueriesDesc = prometheus.NewDesc(
 		namespace+"_client_queries_total",
 		"DNS queries per client. Only the top clients of each minute are counted (--collector.clients.limit). A new client is first sent at 0.",
@@ -140,6 +159,19 @@ var (
 		namespace+"_domain_blocked_queries_last_hour",
 		"Blocked queries per domain in the last hour (rolling window), for the most blocked domains only.",
 		[]string{"domain"}, nil)
+
+	updateAvailableDesc = prometheus.NewDesc(
+		namespace+"_dns_server_update_available",
+		"Whether the last successful update check found a newer version of Technitium (1) or not (0). Without one, latest_version equals current_version.",
+		[]string{"current_version", "latest_version"}, nil)
+	updateCheckSuccessDesc = prometheus.NewDesc(
+		namespace+"_dns_server_update_check_success",
+		"Whether the last update check succeeded (1) or not (0). It is 0 until the first check.",
+		nil, nil)
+	updateCheckTimestampDesc = prometheus.NewDesc(
+		namespace+"_dns_server_update_check_last_timestamp_seconds",
+		"Time of the last successful update check, as Unix time on the exporter's clock.",
+		nil, nil)
 )
 
 // Collector collects metrics from one Technitium DNS Server.
@@ -157,6 +189,7 @@ type Collector struct {
 	counted minute
 	server  progress
 	clients clientCounters
+	update  updateCheck
 }
 
 // New returns a collector that reads from api.
@@ -172,6 +205,7 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 		lastCountedDesc, missedSecondsDesc,
 		zonesDesc, cacheEntriesDesc, allowedZonesDesc, blockedZonesDesc,
 		allowListZonesDesc, blockListZonesDesc, clientsLastHourDesc,
+		serverInfoDesc,
 	} {
 		ch <- desc
 	}
@@ -183,6 +217,11 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	if c.opts.TopDomains {
 		ch <- domainQueriesDesc
 		ch <- domainBlockedQueriesDesc
+	}
+	if c.opts.UpdateCheck {
+		ch <- updateAvailableDesc
+		ch <- updateCheckSuccessDesc
+		ch <- updateCheckTimestampDesc
 	}
 }
 
@@ -234,6 +273,15 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	if c.opts.TopDomains {
 		sendSuccess(ch, "top_domains", up && c.collectTopDomains(ctx, ch))
 	}
+	if up {
+		// After the statistics requests, so that a slow answer cannot take
+		// time from them.
+		c.sendServerInfo(ctx, ch)
+	}
+	if c.opts.UpdateCheck {
+		// Last, so that a slow check cannot take time from the requests above.
+		c.collectUpdateCheck(ctx, ch, up)
+	}
 
 	ch <- prometheus.MustNewConstMetric(upDesc, prometheus.GaugeValue, boolValue(up))
 	ch <- prometheus.MustNewConstMetric(scrapeDurationDesc, prometheus.GaugeValue,
@@ -259,6 +307,24 @@ func (c *Collector) sendSummary(ch chan<- prometheus.Metric, summary technitium.
 			ch <- prometheus.MustNewConstMetric(gauge.desc, prometheus.GaugeValue, *gauge.value)
 		}
 	}
+}
+
+// sendServerInfo sends the version of the DNS server. A scrape does not
+// depend on it: when Technitium does not tell its version, the metric is
+// left out.
+func (c *Collector) sendServerInfo(ctx context.Context, ch chan<- prometheus.Metric) {
+	ctx, cancel := context.WithTimeout(ctx, serverVersionTimeout)
+	defer cancel()
+	version, err := c.api.ServerVersion(ctx)
+	if err != nil {
+		c.logger.Debug("Server version request failed", "err", err)
+		return
+	}
+	if version == "" {
+		c.logger.Debug("Technitium did not report its version")
+		return
+	}
+	ch <- prometheus.MustNewConstMetric(serverInfoDesc, prometheus.GaugeValue, 1, version)
 }
 
 // sendQueryCounters sends the server-wide counters. They are sent on every

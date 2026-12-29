@@ -17,6 +17,7 @@ minutes are counted.
 | Token transport | `Authorization: Bearer` header and POST form field, never the URL | The header is required from Technitium 15; the form field keeps older versions working |
 | Personal data | Per-client and per-domain metrics are off by default | Client IP addresses and domain names are personal data, and they cost series |
 | Last-hour query gauges | Not exported | They follow from the counters: `increase(...[1h])` |
+| Update check | Off by default. A result is kept for an interval, and a scrape renews it | A check makes Technitium call the internet, so it is opt-in and not made on every scrape. A scrape renews it because there is no timer |
 | Default port | `10064` | The first unallocated port in the [Prometheus port list](https://github.com/prometheus/prometheus/wiki/Default-port-allocations) on 2026-12-07 |
 | Server setup | `exporter-toolkit/bootstrap` | Gives flags, logging, the landing page, `/-/healthy`, TLS and basic auth |
 | Build and release | Plain `Makefile`, GoReleaser for the binaries, Docker Buildx for the image, release-please for versions and the changelog | `promu` and `Makefile.common` are tooling of the Prometheus organisation |
@@ -47,3 +48,18 @@ them, the exporter must follow.
 - **Per-minute requests need statistics on disk.** `Custom` per-minute
   requests read the hourly statistics files. They return nothing when
   Technitium keeps its statistics in memory only.
+
+These were read in `WebServiceAuthApi.cs`, `WebServiceApi.cs` and
+`DnsWebService.cs` on 2026-12-10, and checked against Technitium 15.6.2. The
+recorded responses are in `internal/technitium/testdata`.
+
+- **The statistics do not hold the server version.** The session details
+  (`/api/user/session/get`) do, as `info.version`. They need a valid token and
+  no permission. Their fields are beside the `response` object, not inside it,
+  and they repeat the API token.
+- **An update check that was not made still answers `ok`.** When update checks
+  are turned off, or when Technitium cannot reach its update server,
+  `/api/user/checkForUpdate` answers `ok` with `updateAvailable: false` and
+  without the versions. The exporter reads an answer without versions as a
+  failed check, not as "no update".
+- **The update check needs no permission**, only a valid token.

@@ -117,6 +117,20 @@ type fakeAPI struct {
 	domainsErr error
 	blocked    []technitium.TopDomain
 	blockedErr error
+
+	version    string
+	versionErr error
+	// versionRequests counts the server version requests.
+	versionRequests int
+	// onVersion runs with the context of every server version request.
+	onVersion func(context.Context)
+
+	updateCheck    *technitium.UpdateCheck
+	updateCheckErr error
+	// updateCheckRequests counts the update checks.
+	updateCheckRequests int
+	// onUpdateCheck runs with the context of every update check.
+	onUpdateCheck func(context.Context)
 }
 
 func (f *fakeAPI) Stats(context.Context) (*technitium.DashboardStats, error) {
@@ -138,12 +152,33 @@ func (f *fakeAPI) TopClientsForMinute(_ context.Context, minuteEnd time.Time, _ 
 	return f.perMinute[minuteEnd], nil
 }
 
-func (f *fakeAPI) TopDomains(context.Context, int) ([]technitium.TopDomain, error) {
+// TopDomains fails, as the real client does, when the scrape has run out of
+// time.
+func (f *fakeAPI) TopDomains(ctx context.Context, _ int) ([]technitium.TopDomain, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return f.domains, f.domainsErr
 }
 
 func (f *fakeAPI) TopBlockedDomains(context.Context, int) ([]technitium.TopDomain, error) {
 	return f.blocked, f.blockedErr
+}
+
+func (f *fakeAPI) ServerVersion(ctx context.Context) (string, error) {
+	f.versionRequests++
+	if f.onVersion != nil {
+		f.onVersion(ctx)
+	}
+	return f.version, f.versionErr
+}
+
+func (f *fakeAPI) CheckForUpdate(ctx context.Context) (*technitium.UpdateCheck, error) {
+	f.updateCheckRequests++
+	if f.onUpdateCheck != nil {
+		f.onUpdateCheck(ctx)
+	}
+	return f.updateCheck, f.updateCheckErr
 }
 
 // newTestCollector returns a collector on a fake clock.
@@ -156,6 +191,9 @@ func newTestCollector(api API, opts Options) (*Collector, *fakeClock) {
 	}
 	if opts.TopDomainsLimit == 0 {
 		opts.TopDomainsLimit = 20
+	}
+	if opts.UpdateCheckInterval == 0 {
+		opts.UpdateCheckInterval = time.Hour
 	}
 	clock := &fakeClock{t: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)}
 	c := New(api, promslog.NewNopLogger(), opts)

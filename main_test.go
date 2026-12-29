@@ -23,6 +23,12 @@ const endToEndToken = "end-to-end-token"
 type fakeTechnitium struct {
 	t      *testing.T
 	totals []float64
+
+	// updateChecks counts the update check requests.
+	updateChecks int
+	// updateCheckFails makes the update check answer as Technitium does when
+	// it cannot reach its update server.
+	updateCheckFails bool
 }
 
 func (f *fakeTechnitium) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -30,7 +36,22 @@ func (f *fakeTechnitium) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"status":"invalid-token"}`))
 		return
 	}
-	if r.URL.Path != "/api/dashboard/stats/get" {
+	switch r.URL.Path {
+	case "/api/dashboard/stats/get":
+	case "/api/user/session/get":
+		// The session details repeat the token, as Technitium does.
+		_, _ = fmt.Fprintf(w, `{"username":"exporter","token":%q,"info":{"version":"15.6.2"},"status":"ok"}`, endToEndToken)
+		return
+	case "/api/user/checkForUpdate":
+		f.updateChecks++
+		if f.updateCheckFails {
+			_, _ = w.Write([]byte(`{"response":{"dnsServerEnableCheckForUpdate":true,"updateAvailable":false},"status":"ok"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"response":{"dnsServerEnableCheckForUpdate":true,"updateAvailable":true,` +
+			`"updateVersion":"15.7","currentVersion":"15.6.2"},"status":"ok"}`))
+		return
+	default:
 		f.t.Errorf("unexpected request to %s", r.URL.Path)
 		http.NotFound(w, r)
 		return
@@ -108,8 +129,12 @@ func TestEndToEnd(t *testing.T) {
 	wantLine(t, body, "technitium_up 1")
 	wantLine(t, body, "technitium_zones 19")
 	wantLine(t, body, "technitium_queries_total 0")
+	wantLine(t, body, `technitium_dns_server_info{version="15.6.2"} 1`)
 	if !strings.Contains(body, "technitium_exporter_build_info{") {
 		t.Error("metrics page has no technitium_exporter_build_info")
+	}
+	if strings.Contains(body, "update") || technitium.updateChecks != 0 {
+		t.Errorf("update metrics or update checks (%d) although the update check is off", technitium.updateChecks)
 	}
 	for _, private := range []string{"client_ip", "domain="} {
 		if strings.Contains(body, private) {
@@ -128,6 +153,75 @@ func TestEndToEnd(t *testing.T) {
 	wantLine(t, body, `technitium_responses_total{rcode="NOERROR"} 11`)
 	wantLine(t, body, fmt.Sprintf(`technitium_last_counted_minute_timestamp_seconds{scope="server"} %g`,
 		float64(time.Date(2026, 12, 7, 10, 3, 0, 0, time.UTC).Unix())))
+}
+
+// The update check against an HTTP server: scrapes inside the interval share
+// one request to Technitium.
+func TestEndToEndUpdateCheckIsRequestedOncePerInterval(t *testing.T) {
+	technitium := &fakeTechnitium{t: t, totals: []float64{5, 7, 0}}
+	server := httptest.NewServer(technitium)
+	defer server.Close()
+
+	t.Setenv(tokenEnv, endToEndToken)
+	cfg := parse(t, "--technitium.url="+server.URL, "--collector.update-check")
+	b := &bootstrap.Bootstrap{Registry: prometheus.NewRegistry(), Logger: promslog.NewNopLogger()}
+	handler, err := newMetricsHandler(b, cfg)
+	if err != nil {
+		t.Fatalf("newMetricsHandler: %v", err)
+	}
+
+	var body string
+	for range 3 {
+		body = scrapeBody(t, handler)
+	}
+
+	if technitium.updateChecks != 1 {
+		t.Errorf("update check requests = %d after 3 scrapes, want 1", technitium.updateChecks)
+	}
+	wantLine(t, body, `technitium_dns_server_update_available{current_version="15.6.2",latest_version="15.7"} 1`)
+	wantLine(t, body, "technitium_dns_server_update_check_success 1")
+	if !strings.Contains(body, "\ntechnitium_dns_server_update_check_last_timestamp_seconds ") {
+		t.Error("metrics page has no technitium_dns_server_update_check_last_timestamp_seconds")
+	}
+	if strings.Contains(body, endToEndToken) {
+		t.Error("metrics page contains the API token")
+	}
+}
+
+func TestEndToEndFailedUpdateCheckKeepsTheLastResult(t *testing.T) {
+	technitium := &fakeTechnitium{t: t, totals: []float64{5, 7, 0}}
+	server := httptest.NewServer(technitium)
+	defer server.Close()
+
+	t.Setenv(tokenEnv, endToEndToken)
+	// The interval is so short that the second scrape of this test makes a
+	// check again.
+	const interval = time.Millisecond
+	cfg := parse(t, "--technitium.url="+server.URL,
+		"--collector.update-check", "--collector.update-check.interval="+interval.String())
+	b := &bootstrap.Bootstrap{Registry: prometheus.NewRegistry(), Logger: promslog.NewNopLogger()}
+	handler, err := newMetricsHandler(b, cfg)
+	if err != nil {
+		t.Fatalf("newMetricsHandler: %v", err)
+	}
+	const available = `technitium_dns_server_update_available{current_version="15.6.2",latest_version="15.7"} 1`
+
+	body := scrapeBody(t, handler)
+	wantLine(t, body, available)
+	wantLine(t, body, "technitium_dns_server_update_check_success 1")
+
+	technitium.updateCheckFails = true
+	time.Sleep(5 * interval)
+	body = scrapeBody(t, handler)
+
+	if technitium.updateChecks != 2 {
+		t.Fatalf("update check requests = %d, want 2", technitium.updateChecks)
+	}
+	// The scrape is complete, and the result of the first check is kept.
+	wantLine(t, body, "technitium_up 1")
+	wantLine(t, body, "technitium_zones 19")
+	wantLine(t, body, "technitium_dns_server_update_check_success 0")
+	wantLine(t, body, available)
 }
 
 func TestEndToEndWithARejectedToken(t *testing.T) {
@@ -158,6 +252,7 @@ func TestStartFailsWithoutAUsableConfiguration(t *testing.T) {
 		"no token":        {"", nil},
 		"bad URL":         {endToEndToken, []string{"--technitium.url=localhost:5380"}},
 		"limit too large": {endToEndToken, []string{"--collector.clients.limit=5000"}},
+		"no interval":     {endToEndToken, []string{"--collector.update-check.interval=0s"}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
