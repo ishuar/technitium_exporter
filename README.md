@@ -150,6 +150,7 @@ exporter beside each.
 | `technitium_allow_list_zones`, `technitium_block_list_zones` | gauge | Zones loaded from allow lists and block lists |
 | `technitium_clients_last_hour` | gauge | Distinct clients in the last hour |
 | `technitium_dns_server_info{version}` | gauge | Always 1; carries the version of Technitium. Left out if Technitium does not report it |
+| `technitium_dns_server_start_time_seconds` | gauge | When Technitium started. It changes when Technitium restarts. Left out if Technitium does not report it |
 | `technitium_exporter_build_info{version,revision,branch,goversion,...}` | gauge | Always 1; carries the version of the exporter |
 
 > [!IMPORTANT]
@@ -291,6 +292,12 @@ technitium_exporter_build_info
 
 # Version of Technitium, in the label "version"
 technitium_dns_server_info
+
+# Seconds since Technitium started
+time() - technitium_dns_server_start_time_seconds
+
+# Technitium restarted in the last hour
+changes(technitium_dns_server_start_time_seconds[1h]) > 0
 
 # Servers with a newer version available (needs --collector.update-check)
 technitium_dns_server_update_available == 1

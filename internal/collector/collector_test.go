@@ -327,11 +327,12 @@ func TestTopDomainsAreAllOrNothing(t *testing.T) {
 
 func TestMetricsFollowThePrometheusNamingRules(t *testing.T) {
 	api := &fakeAPI{
-		stats:    statsOf(chartOf(run(0, 5)...)),
-		lastHour: []technitium.TopClient{{Name: "192.168.1.10", Domain: "laptop.lan", Hits: 5}},
-		domains:  []technitium.TopDomain{{Name: "example.org", Hits: 5}},
-		blocked:  []technitium.TopDomain{{Name: "ads.example", Hits: 2}},
-		version:  "15.6.2",
+		stats:     statsOf(chartOf(run(0, 5)...)),
+		lastHour:  []technitium.TopClient{{Name: "192.168.1.10", Domain: "laptop.lan", Hits: 5}},
+		domains:   []technitium.TopDomain{{Name: "example.org", Hits: 5}},
+		blocked:   []technitium.TopDomain{{Name: "ads.example", Hits: 2}},
+		version:   "15.6.2",
+		startTime: at(-90),
 		updateCheck: &technitium.UpdateCheck{
 			UpdateAvailable: true, CurrentVersion: "15.6.2", UpdateVersion: "15.7",
 		},
@@ -354,11 +355,11 @@ func TestDescribeMatchesTheEnabledCollectors(t *testing.T) {
 		c.Describe(ch)
 		return len(ch)
 	}
-	if got := count(Options{}); got != 18 {
-		t.Errorf("default descriptions = %d, want 18", got)
+	if got := count(Options{}); got != 19 {
+		t.Errorf("default descriptions = %d, want 19", got)
 	}
-	if got := count(Options{Clients: true, TopDomains: true, UpdateCheck: true}); got != 26 {
-		t.Errorf("descriptions with every collector = %d, want 26", got)
+	if got := count(Options{Clients: true, TopDomains: true, UpdateCheck: true}); got != 27 {
+		t.Errorf("descriptions with every collector = %d, want 27", got)
 	}
 }
 
@@ -386,7 +387,7 @@ func TestConcurrentScrapesCountEachMinuteOnce(t *testing.T) {
 
 func TestGoldenOutput(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
-		api := &fakeAPI{stats: statsOf(chartOf(run(0, 1)...)), version: "15.6.2"}
+		api := &fakeAPI{stats: statsOf(chartOf(run(0, 1)...)), version: "15.6.2", startTime: at(-90)}
 		c, _ := newTestCollector(api, Options{})
 		scrape(t, c)
 		api.stats = statsOf(chartOf(answered(at(0), 1), mixedMinute(at(1))))
@@ -406,9 +407,10 @@ func TestGoldenOutput(t *testing.T) {
 					{Name: "192.168.1.20", Hits: 4},
 				},
 			},
-			domains: []technitium.TopDomain{{Name: "example.org", Hits: 42}},
-			blocked: []technitium.TopDomain{{Name: "ads.example", Hits: 9}},
-			version: "15.6.2",
+			domains:   []technitium.TopDomain{{Name: "example.org", Hits: 42}},
+			blocked:   []technitium.TopDomain{{Name: "ads.example", Hits: 9}},
+			version:   "15.6.2",
+			startTime: at(-90),
 			updateCheck: &technitium.UpdateCheck{
 				UpdateAvailable: true, CurrentVersion: "15.6.2", UpdateVersion: "15.7",
 			},

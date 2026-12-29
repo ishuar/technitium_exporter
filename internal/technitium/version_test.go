@@ -8,11 +8,12 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The fixture was recorded from Technitium 15.6.2 with an API token; the
 // token it repeats is replaced by zeros.
-func TestServerVersionReadsTheSessionDetails(t *testing.T) {
+func TestServerInfoReadsTheSessionDetails(t *testing.T) {
 	fixture, err := os.ReadFile("testdata/session_get.json")
 	if err != nil {
 		t.Fatal(err)
@@ -24,12 +25,16 @@ func TestServerVersionReadsTheSessionDetails(t *testing.T) {
 		_, _ = w.Write(fixture)
 	})
 
-	version, err := client.ServerVersion(context.Background())
+	info, err := client.ServerInfo(context.Background())
 	if err != nil {
-		t.Fatalf("ServerVersion: %v", err)
+		t.Fatalf("ServerInfo: %v", err)
 	}
-	if version != "15.6.2" {
-		t.Errorf("version = %q, want 15.6.2", version)
+	if info.Version != "15.6.2" {
+		t.Errorf("version = %q, want 15.6.2", info.Version)
+	}
+	// The fixture holds "uptimestamp": "2026-12-10T01:11:37.5042141Z".
+	if want := time.Date(2026, 12, 10, 1, 11, 37, 504214100, time.UTC); !info.StartTime.Equal(want) {
+		t.Errorf("start time = %v, want %v", info.StartTime, want)
 	}
 	if got.Method != http.MethodPost || got.URL.Path != "/api/user/session/get" {
 		t.Errorf("request = %s %s", got.Method, got.URL.Path)
@@ -42,26 +47,71 @@ func TestServerVersionReadsTheSessionDetails(t *testing.T) {
 	}
 }
 
-func TestServerVersionIsEmptyWhenTechnitiumDoesNotReportIt(t *testing.T) {
+func TestServerInfoHasNoVersionWhenTechnitiumDoesNotReportIt(t *testing.T) {
 	for name, body := range map[string]string{
 		"no info object":  `{"status":"ok","username":"exporter"}`,
 		"info without it": `{"status":"ok","info":{"dnsServerDomain":"dns.example.org"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newTestClient(t, respond(http.StatusOK, body))
-			version, err := client.ServerVersion(context.Background())
+			info, err := client.ServerInfo(context.Background())
 			if err != nil {
-				t.Fatalf("ServerVersion: %v", err)
+				t.Fatalf("ServerInfo: %v", err)
 			}
-			if version != "" {
-				t.Errorf("version = %q, want it empty", version)
+			if info.Version != "" {
+				t.Errorf("version = %q, want it empty", info.Version)
+			}
+		})
+	}
+}
+
+func TestServerInfoHasNoStartTimeWhenTechnitiumDoesNotReportIt(t *testing.T) {
+	client := newTestClient(t, respond(http.StatusOK, `{"status":"ok","info":{"version":"15.6.2"}}`))
+
+	info, err := client.ServerInfo(context.Background())
+	if err != nil {
+		t.Fatalf("ServerInfo: %v", err)
+	}
+	if info.Version != "15.6.2" {
+		t.Errorf("version = %q, want 15.6.2", info.Version)
+	}
+	if !info.StartTime.IsZero() {
+		t.Errorf("start time = %v, want the zero time", info.StartTime)
+	}
+}
+
+// A start time that cannot be read is treated as one that was not reported.
+// It must not cost the version, and it must not become an error: the error
+// would quote the value, which a broken answer could fill with the token.
+func TestServerInfoKeepsTheVersionWhenTheStartTimeCannotBeRead(t *testing.T) {
+	for name, started := range map[string]string{
+		"the token":           `"` + testToken + `"`,
+		"empty text":          `""`,
+		"not a time":          `"yesterday"`,
+		"a number":            `1796865097`,
+		"a time with no zone": `"2026-12-10T01:11:37"`,
+		"null":                `null`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := newTestClient(t, respond(http.StatusOK,
+				`{"status":"ok","token":"`+testToken+`","info":{"version":"15.6.2","uptimestamp":`+started+`}}`))
+
+			info, err := client.ServerInfo(context.Background())
+			if err != nil {
+				t.Fatalf("ServerInfo: %v", err)
+			}
+			if info.Version != "15.6.2" {
+				t.Errorf("version = %q, want 15.6.2", info.Version)
+			}
+			if !info.StartTime.IsZero() {
+				t.Errorf("start time = %v, want the zero time", info.StartTime)
 			}
 		})
 	}
 }
 
 // The session details repeat the API token, so no error may quote them.
-func TestServerVersionFailures(t *testing.T) {
+func TestServerInfoFailures(t *testing.T) {
 	for name, body := range map[string]string{
 		"invalid token":         `{"status":"invalid-token"}`,
 		"info is not an object": `{"status":"ok","token":"` + testToken + `","info":"` + testToken + `"}`,
@@ -69,9 +119,9 @@ func TestServerVersionFailures(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newTestClient(t, respond(http.StatusOK, body))
-			version, err := client.ServerVersion(context.Background())
+			info, err := client.ServerInfo(context.Background())
 			if err == nil {
-				t.Fatalf("ServerVersion returned %q, want an error", version)
+				t.Fatalf("ServerInfo returned %+v, want an error", info)
 			}
 			if strings.Contains(err.Error(), testToken) {
 				t.Errorf("error contains the token: %v", err)

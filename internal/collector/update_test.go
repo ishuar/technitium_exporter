@@ -34,9 +34,55 @@ func TestServerInfo(t *testing.T) {
 	got.absent(t, `technitium_dns_server_info{version="15.6.2"}`)
 }
 
-func TestScrapeDoesNotDependOnTheServerVersion(t *testing.T) {
+const serverStartTime = "technitium_dns_server_start_time_seconds"
+
+func TestServerStartTime(t *testing.T) {
+	started := time.Date(2026, 12, 7, 9, 30, 0, 0, time.UTC)
+	api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), version: "15.6.2", startTime: started}
+	c, _ := newTestCollector(api, Options{})
+
+	got := scrape(t, c)
+	got.want(t, serverStartTime, float64(started.Unix()))
+
+	// A restart of Technitium shows as a new value.
+	restarted := started.Add(3 * time.Hour)
+	api.startTime = restarted
+	got = scrape(t, c)
+	got.want(t, serverStartTime, float64(restarted.Unix()))
+}
+
+// The version and the start time do not depend on each other: Technitium
+// may report one without the other.
+func TestServerVersionAndStartTimeAreSentIndependently(t *testing.T) {
+	started := time.Date(2026, 12, 7, 9, 30, 0, 0, time.UTC)
+
+	t.Run("version without a start time", func(t *testing.T) {
+		api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), version: "15.6.2"}
+		c, _ := newTestCollector(api, Options{})
+
+		got := scrape(t, c)
+
+		got.want(t, `technitium_dns_server_info{version="15.6.2"}`, 1)
+		got.absent(t, serverStartTime)
+	})
+	t.Run("start time without a version", func(t *testing.T) {
+		api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), startTime: started}
+		c, _ := newTestCollector(api, Options{})
+
+		got := scrape(t, c)
+
+		got.want(t, serverStartTime, float64(started.Unix()))
+		for series := range got {
+			if strings.HasPrefix(series, "technitium_dns_server_info") {
+				t.Errorf("%s is exported although the version is unknown", series)
+			}
+		}
+	})
+}
+
+func TestScrapeDoesNotDependOnTheServerInfo(t *testing.T) {
 	tests := map[string]*fakeAPI{
-		"request fails":        {versionErr: errUnavailable},
+		"request fails":        {serverInfoErr: errUnavailable},
 		"version not reported": {version: ""},
 	}
 	for name, api := range tests {
@@ -49,6 +95,7 @@ func TestScrapeDoesNotDependOnTheServerVersion(t *testing.T) {
 			got.want(t, "technitium_up", 1)
 			got.want(t, `technitium_scrape_collector_success{collector="queries"}`, 1)
 			got.want(t, "technitium_zones", 2)
+			got.absent(t, serverStartTime)
 			for series := range got {
 				if strings.HasPrefix(series, "technitium_dns_server_info") {
 					t.Errorf("%s is exported although the version is unknown", series)
@@ -58,15 +105,15 @@ func TestScrapeDoesNotDependOnTheServerVersion(t *testing.T) {
 	}
 }
 
-func TestServerVersionIsNotRequestedWhileTechnitiumIsDown(t *testing.T) {
+func TestServerInfoIsNotRequestedWhileTechnitiumIsDown(t *testing.T) {
 	api := &fakeAPI{statsErr: errUnavailable, version: "15.6.2"}
 	c, _ := newTestCollector(api, Options{})
 
 	got := scrape(t, c)
 
 	got.absent(t, `technitium_dns_server_info{version="15.6.2"}`)
-	if api.versionRequests != 0 {
-		t.Errorf("version requests = %d, want 0 while Technitium is down", api.versionRequests)
+	if api.serverInfoRequests != 0 {
+		t.Errorf("server information requests = %d, want 0 while Technitium is down", api.serverInfoRequests)
 	}
 }
 
@@ -74,13 +121,14 @@ func TestServerVersionIsNotRequestedWhileTechnitiumIsDown(t *testing.T) {
 // not respond.
 func hang(ctx context.Context) { <-ctx.Done() }
 
-// The version is extra information. A Technitium that does not answer the
-// version request must not cost the other requests of the scrape their time.
-func TestHangingServerVersionRequestDoesNotFailTheOtherRequests(t *testing.T) {
+// The version and the start time are extra information. A Technitium that
+// does not answer the server information request must not cost the other
+// requests of the scrape their time.
+func TestHangingServerInfoRequestDoesNotFailTheOtherRequests(t *testing.T) {
 	api := &fakeAPI{
-		stats:     statsOf(chartOf(run(0, 5)...)),
-		domains:   []technitium.TopDomain{{Name: "example.com", Hits: 3}},
-		onVersion: hang,
+		stats:        statsOf(chartOf(run(0, 5)...)),
+		domains:      []technitium.TopDomain{{Name: "example.com", Hits: 3}},
+		onServerInfo: hang,
 	}
 	c, _ := newTestCollector(api, Options{TopDomains: true, Timeout: 50 * time.Millisecond})
 
@@ -91,15 +139,15 @@ func TestHangingServerVersionRequestDoesNotFailTheOtherRequests(t *testing.T) {
 	got.want(t, `technitium_domain_queries_last_hour{domain="example.com"}`, 3)
 }
 
-// The version request runs inside a scrape, before the update check, so it
-// must not be able to use the scrape's whole time.
-func TestServerVersionRequestHasItsOwnTimeLimit(t *testing.T) {
+// The server information request runs inside a scrape, before the update
+// check, so it must not be able to use the scrape's whole time.
+func TestServerInfoRequestHasItsOwnTimeLimit(t *testing.T) {
 	api := &fakeAPI{stats: statsOf(chartOf(run(0, 5)...)), version: "15.6.2"}
 	var left time.Duration
-	api.onVersion = func(ctx context.Context) {
+	api.onServerInfo = func(ctx context.Context) {
 		deadline, ok := ctx.Deadline()
 		if !ok {
-			t.Error("the server version request has no deadline")
+			t.Error("the server information request has no deadline")
 		}
 		left = time.Until(deadline)
 	}
@@ -107,8 +155,8 @@ func TestServerVersionRequestHasItsOwnTimeLimit(t *testing.T) {
 
 	scrape(t, c)
 
-	if left <= 0 || left > serverVersionTimeout {
-		t.Errorf("time left for the server version request = %v, want at most %v", left, serverVersionTimeout)
+	if left <= 0 || left > serverInfoTimeout {
+		t.Errorf("time left for the server information request = %v, want at most %v", left, serverInfoTimeout)
 	}
 }
 
@@ -240,9 +288,9 @@ func TestUpdateCheckHasItsOwnTimeLimit(t *testing.T) {
 // check, so the next scrape makes it instead of waiting for the interval.
 func TestScrapeThatRanOutOfTimeDoesNotUseUpTheUpdateCheck(t *testing.T) {
 	api := &fakeAPI{
-		stats:       statsOf(chartOf(run(0, 5)...)),
-		updateCheck: newerVersion(),
-		onVersion:   hang,
+		stats:        statsOf(chartOf(run(0, 5)...)),
+		updateCheck:  newerVersion(),
+		onServerInfo: hang,
 	}
 	c, clock := newTestCollector(api, Options{UpdateCheck: true, Timeout: 50 * time.Millisecond})
 
@@ -252,7 +300,7 @@ func TestScrapeThatRanOutOfTimeDoesNotUseUpTheUpdateCheck(t *testing.T) {
 	}
 
 	clock.advance(15 * time.Second)
-	api.onVersion = nil
+	api.onServerInfo = nil
 	got := scrape(t, c)
 
 	got.want(t, updateSuccess, 1)

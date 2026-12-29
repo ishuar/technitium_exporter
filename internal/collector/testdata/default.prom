@@ -22,6 +22,9 @@ technitium_clients_last_hour 16
 # HELP technitium_dns_server_info Version of the Technitium DNS Server. Always 1.
 # TYPE technitium_dns_server_info gauge
 technitium_dns_server_info{version="15.6.2"} 1
+# HELP technitium_dns_server_start_time_seconds Time the Technitium DNS Server started, as Unix time on Technitium's clock. It changes when Technitium restarts.
+# TYPE technitium_dns_server_start_time_seconds gauge
+technitium_dns_server_start_time_seconds 1.7966322e+09
 # HELP technitium_dropped_queries_total DNS queries that were dropped without a response. From Technitium's per-minute 'Dropped'.
 # TYPE technitium_dropped_queries_total counter
 technitium_dropped_queries_total 2

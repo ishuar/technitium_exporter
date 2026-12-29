@@ -175,29 +175,44 @@ func (c *Client) topDomains(ctx context.Context, statsType string, limit int, ou
 	return c.call(ctx, "/api/dashboard/stats/getTop", params, out)
 }
 
-// ServerVersion returns the version of the DNS server, for example "15.6.2".
-// It is empty when Technitium did not report one.
+// ServerInfo returns what the session details tell about the DNS server. A
+// value Technitium did not report is left empty, and so is a start time that
+// cannot be read.
 //
 // The session details are the only answer that holds the version without a
 // permission beyond a valid token. Unlike the other calls, their fields are
 // not inside a "response" object, and they repeat the API token; only the
-// version is read.
-func (c *Client) ServerVersion(ctx context.Context) (string, error) {
+// fields of ServerInfo are read.
+func (c *Client) ServerInfo(ctx context.Context) (ServerInfo, error) {
 	const path = "/api/user/session/get"
 	got, err := c.post(ctx, path, nil)
 	if err != nil {
-		return "", err
+		return ServerInfo{}, err
 	}
 	if len(got.Info) == 0 {
-		return "", nil
+		return ServerInfo{}, nil
 	}
 	var info struct {
 		Version string `json:"version"`
+		// StartTime is decoded apart from the version, so that a time that
+		// cannot be read does not cost the version.
+		StartTime json.RawMessage `json:"uptimestamp"`
 	}
 	if err := json.Unmarshal(got.Info, &info); err != nil {
-		return "", fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
+		return ServerInfo{}, fmt.Errorf("technitium: unexpected response format of %s: %w", path, err)
 	}
-	return info.Version, nil
+	return ServerInfo{Version: info.Version, StartTime: startTime(info.StartTime)}, nil
+}
+
+// startTime reads the start time of the session details. It is the zero time
+// when the value is missing or cannot be read. The decoding error is dropped
+// on purpose: it quotes the value, and the session details repeat the token.
+func startTime(raw json.RawMessage) time.Time {
+	var started time.Time
+	if err := json.Unmarshal(raw, &started); err != nil {
+		return time.Time{}
+	}
+	return started
 }
 
 // CheckForUpdate asks Technitium whether a newer version exists. Technitium

@@ -34,6 +34,9 @@ technitium_clients_last_hour 16
 # HELP technitium_dns_server_info Version of the Technitium DNS Server. Always 1.
 # TYPE technitium_dns_server_info gauge
 technitium_dns_server_info{version="15.6.2"} 1
+# HELP technitium_dns_server_start_time_seconds Time the Technitium DNS Server started, as Unix time on Technitium's clock. It changes when Technitium restarts.
+# TYPE technitium_dns_server_start_time_seconds gauge
+technitium_dns_server_start_time_seconds 1.7966322e+09
 # HELP technitium_dns_server_update_available Whether the last successful update check found a newer version of Technitium (1) or not (0). Without one, latest_version equals current_version.
 # TYPE technitium_dns_server_update_available gauge
 technitium_dns_server_update_available{current_version="15.6.2",latest_version="15.7"} 1

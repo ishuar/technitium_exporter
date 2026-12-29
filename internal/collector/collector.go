@@ -20,10 +20,10 @@ import (
 
 const namespace = "technitium"
 
-// serverVersionTimeout is the longest time the server version request may
-// add to a scrape. It is short: the version is extra information, and
-// Technitium answers without asking another server.
-const serverVersionTimeout = 2 * time.Second
+// serverInfoTimeout is the longest time the server information request may
+// add to a scrape. It is short: the version and the start time are extra
+// information, and Technitium answers without asking another server.
+const serverInfoTimeout = 2 * time.Second
 
 // API is the part of the Technitium client the collector needs.
 type API interface {
@@ -32,7 +32,7 @@ type API interface {
 	TopClientsForMinute(ctx context.Context, minuteEnd time.Time, limit int) ([]technitium.TopClient, error)
 	TopDomains(ctx context.Context, limit int) ([]technitium.TopDomain, error)
 	TopBlockedDomains(ctx context.Context, limit int) ([]technitium.TopDomain, error)
-	ServerVersion(ctx context.Context) (string, error)
+	ServerInfo(ctx context.Context) (technitium.ServerInfo, error)
 	CheckForUpdate(ctx context.Context) (*technitium.UpdateCheck, error)
 }
 
@@ -137,6 +137,10 @@ var (
 		namespace+"_dns_server_info",
 		"Version of the Technitium DNS Server. Always 1.",
 		[]string{"version"}, nil)
+	serverStartTimeDesc = prometheus.NewDesc(
+		namespace+"_dns_server_start_time_seconds",
+		"Time the Technitium DNS Server started, as Unix time on Technitium's clock. It changes when Technitium restarts.",
+		nil, nil)
 
 	clientQueriesDesc = prometheus.NewDesc(
 		namespace+"_client_queries_total",
@@ -205,7 +209,7 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 		lastCountedDesc, missedSecondsDesc,
 		zonesDesc, cacheEntriesDesc, allowedZonesDesc, blockedZonesDesc,
 		allowListZonesDesc, blockListZonesDesc, clientsLastHourDesc,
-		serverInfoDesc,
+		serverInfoDesc, serverStartTimeDesc,
 	} {
 		ch <- desc
 	}
@@ -309,22 +313,28 @@ func (c *Collector) sendSummary(ch chan<- prometheus.Metric, summary technitium.
 	}
 }
 
-// sendServerInfo sends the version of the DNS server. A scrape does not
-// depend on it: when Technitium does not tell its version, the metric is
-// left out.
+// sendServerInfo sends the version and the start time of the DNS server. A
+// scrape does not depend on them: a value Technitium does not tell is left
+// out.
 func (c *Collector) sendServerInfo(ctx context.Context, ch chan<- prometheus.Metric) {
-	ctx, cancel := context.WithTimeout(ctx, serverVersionTimeout)
+	ctx, cancel := context.WithTimeout(ctx, serverInfoTimeout)
 	defer cancel()
-	version, err := c.api.ServerVersion(ctx)
+	info, err := c.api.ServerInfo(ctx)
 	if err != nil {
-		c.logger.Debug("Server version request failed", "err", err)
+		c.logger.Debug("Server information request failed", "err", err)
 		return
 	}
-	if version == "" {
+	if info.Version == "" {
 		c.logger.Debug("Technitium did not report its version")
-		return
+	} else {
+		ch <- prometheus.MustNewConstMetric(serverInfoDesc, prometheus.GaugeValue, 1, info.Version)
 	}
-	ch <- prometheus.MustNewConstMetric(serverInfoDesc, prometheus.GaugeValue, 1, version)
+	if info.StartTime.IsZero() {
+		c.logger.Debug("Technitium did not report its start time")
+	} else {
+		ch <- prometheus.MustNewConstMetric(serverStartTimeDesc, prometheus.GaugeValue,
+			float64(info.StartTime.Unix()))
+	}
 }
 
 // sendQueryCounters sends the server-wide counters. They are sent on every
