@@ -20,10 +20,10 @@ import (
 
 const namespace = "technitium"
 
-// serverVersionTimeout is the longest time the server version request may
-// add to a scrape. It is short: the version is extra information, and
-// Technitium answers without asking another server.
-const serverVersionTimeout = 2 * time.Second
+// serverInfoTimeout is the longest time the server information request may
+// add to a scrape. It is short: the version and the start time are extra
+// information, and Technitium answers without asking another server.
+const serverInfoTimeout = 2 * time.Second
 
 // API is the part of the Technitium client the collector needs.
 type API interface {
@@ -317,7 +317,7 @@ func (c *Collector) sendSummary(ch chan<- prometheus.Metric, summary technitium.
 // scrape does not depend on them: a value Technitium does not tell is left
 // out.
 func (c *Collector) sendServerInfo(ctx context.Context, ch chan<- prometheus.Metric) {
-	ctx, cancel := context.WithTimeout(ctx, serverVersionTimeout)
+	ctx, cancel := context.WithTimeout(ctx, serverInfoTimeout)
 	defer cancel()
 	info, err := c.api.ServerInfo(ctx)
 	if err != nil {

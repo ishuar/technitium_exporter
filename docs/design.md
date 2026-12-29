@@ -60,8 +60,10 @@ recorded responses are in `internal/technitium/testdata`.
 - **The session details hold the start time.** `info.uptimestamp` is the UTC
   time at which Technitium's web service was created (`_uptimestamp` in
   `DnsWebService.cs`), for example `2026-12-10T01:11:37.5042141Z`. It does
-  not change until Technitium restarts. Read on 2026-12-29 and checked
-  against Technitium 15.6.2, 14.3.0, 13.6.0 and 11.5.3.
+  not change until Technitium restarts. Read on 2026-12-29. The response
+  recorded from Technitium 15.6.2 holds it (`session_get.json`). Technitium
+  14.3.0, 13.6.0 and 11.5.3 were checked by hand in throwaway containers;
+  no response of theirs is recorded.
 - **An update check that was not made still answers `ok`.** When update checks
   are turned off, or when Technitium cannot reach its update server,
   `/api/user/checkForUpdate` answers `ok` with `updateAvailable: false` and

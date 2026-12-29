@@ -55,7 +55,7 @@ type ServerInfo struct {
 	// empty when Technitium did not report one.
 	Version string
 	// StartTime is when the server started. It is the zero time when
-	// Technitium did not report one.
+	// Technitium did not report one, or reported one that cannot be read.
 	StartTime time.Time
 }
 
